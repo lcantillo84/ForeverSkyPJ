@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: foreversky-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Security__AllowedOrigins__0
+        value: https://coollast.com
+      - key: Seed__OwnerEmail
+        sync: false
+      - key: Llm__ApiKey
+        sync: false
+      - key: Buffer__ApiKey
+        sync: false

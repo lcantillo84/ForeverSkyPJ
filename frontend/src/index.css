@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-navy: #0a1f5c;
+  --color-brand-blue: #0b5cc0;
+  --color-brand-ice: #e6f3ff;
+  --color-page: #f4f7fc;
+  --color-line: #d3dcea;
+  --color-heat-dark: #9a3412;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+body {
+  @apply bg-page text-slate-900 antialiased;
+}
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+@keyframes spin-slow { to { transform: rotate(360deg) } }
+@keyframes rise { 0%, 100% { transform: translateY(2px) } 50% { transform: translateY(-3px) } }
+
+.anim-up { animation: fade-up 0.7s ease-out both }
+.delay-1 { animation-delay: 0.1s }
+.delay-2 { animation-delay: 0.2s }
+.delay-3 { animation-delay: 0.3s }
+.delay-4 { animation-delay: 0.4s }
+.anim-spin { animation: spin-slow 12s linear infinite }
+.anim-rise { animation: rise 1.6s ease-in-out infinite }
+.lift { transition: transform 0.15s ease, box-shadow 0.15s ease }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1) }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}

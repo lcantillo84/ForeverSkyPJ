@@ -1,0 +1,122 @@
+import type { SocialPost, SocialStats, SocialStatus } from '../api/social'
+
+const zone = 'America/New_York'
+const day = 86_400_000
+
+export const channelNames: Record<string, string> = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook' }
+export const quickAsks = ['Shorter', 'Friendlier', 'Less salesy', 'Add a question', 'Stronger first line']
+export const textLimits = { text: 2200, linkedIn: 3000 }
+export const rejectReasons = ['Too salesy', 'Wrong topic', 'Not accurate', 'Too long', 'Boring']
+
+export const statusLabel = (status: SocialStatus) =>
+  ({ Draft: 'Needs your OK', Scheduled: 'Scheduled', Rejected: 'Rejected', Posted: 'Posted', Failed: 'Failed' })[status]
+
+export const statsParts = (s: SocialStats) =>
+  ([['Likes', s.reactions], ['Comments', s.comments], ['Shares', s.shares], ['Times seen', s.impressions], ['People reached', s.reach]] as const).map(([label, n]) => ({ label, value: n === null ? '–' : n.toLocaleString('en-US') }))
+
+export const channelLabel = (channels: string[]) => channels.map((c) => channelNames[c] ?? c).join(' · ')
+
+export function weekStart(iso: string) {
+  const date = new Date(`${iso}T00:00:00Z`)
+  const back = (date.getUTCDay() + 6) % 7
+  return new Date(date.getTime() - back * day).toISOString().slice(0, 10)
+}
+
+export const shiftWeek = (iso: string, weeks: number) => new Date(new Date(`${weekStart(iso)}T00:00:00Z`).getTime() + weeks * 7 * day).toISOString().slice(0, 10)
+
+export function weekLabel(iso: string) {
+  const start = new Date(`${weekStart(iso)}T00:00:00Z`)
+  const end = new Date(start.getTime() + 6 * day)
+  const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...opts })
+  const sameMonth = start.getUTCMonth() === end.getUTCMonth()
+  return `${fmt(start, { month: 'short', day: 'numeric' })} – ${fmt(end, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`
+}
+
+export const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: zone })
+
+export const dueLabel = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+export const needsOk = (posts: SocialPost[]) => posts.filter((p) => p.status === 'Draft').length
+
+export function parseLinks(links: string | null) {
+  return (links ?? '').split(';').filter(Boolean).map((part) => {
+    const at = part.indexOf('=')
+    return { service: part.slice(0, at), url: part.slice(at + 1) }
+  }).filter((l) => /^https?:\/\//.test(l.url))
+}
+
+export function etParts(iso: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(iso)).map((x) => [x.type, x.value]))
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }
+}
+
+export function etToIso(date: string, time: string) {
+  const guess = Date.parse(`${date}T${time}:00Z`)
+  const shown = etParts(new Date(guess).toISOString())
+  return new Date(guess - (Date.parse(`${shown.date}T${shown.time}:00Z`) - guess)).toISOString()
+}
+
+export function fitSize(width: number, height: number, max = 1600) {
+  const scale = Math.min(1, max / Math.max(width, height))
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
+}
+
+export async function resizePhoto(file: File) {
+  const image = await createImageBitmap(file)
+  const { width, height } = fitSize(image.width, image.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d')?.drawImage(image, 0, 0, width, height)
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that photo.'))), 'image/jpeg', 0.85))
+}
+
+export function stepIndex(status: SocialStatus) {
+  return status === 'Posted' ? 5 : status === 'Scheduled' ? 4 : 3
+}
+
+type VersionInfo = { number: number; byOwner: boolean; instruction: string | null }
+const isUndo = (v: VersionInfo) => v.instruction?.startsWith('Back to version') ?? false
+
+export const askedElla = (v: VersionInfo) => Boolean(v.instruction) && !v.byOwner && !isUndo(v)
+export const versionBy = (v: VersionInfo) => (v.byOwner || isUndo(v) ? 'You' : 'Ella')
+
+export function versionLine(v: VersionInfo) {
+  if (isUndo(v)) return `You went ${v.instruction?.toLowerCase()}. This is now version ${v.number}.`
+  if (v.byOwner) return `You saved version ${v.number}.`
+  return v.instruction ? `Done. Version ${v.number} is on the right.` : `Here's my first draft (version ${v.number}).`
+}
+
+export const slots = [
+  { label: 'Morning', hour: 10, best: 'LinkedIn' },
+  { label: 'Midday', hour: 12, best: 'Facebook and Instagram' },
+  { label: 'Afternoon', hour: 16, best: 'LinkedIn' },
+]
+
+export function slotOf(iso: string) {
+  const hour = Number(etParts(iso).time.slice(0, 2))
+  return hour < 11 ? 0 : hour < 14 ? 1 : 2
+}
+
+export const slotIso = (dayIso: string, slot: number) => etToIso(dayIso, `${String(slots[slot].hour).padStart(2, '0')}:00`)
+
+export const slotOpen = (dayIso: string, slot: number, now = Date.now()) => Date.parse(slotIso(dayIso, slot)) >= now + 10 * 60_000
+
+export const weekDays = (week: string) => Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${weekStart(week)}T00:00:00Z`) + i * day).toISOString().slice(0, 10))
+
+export type Aim = { channel: string; aim: string; best: string; min: number; max: number }
+
+export const aims: Aim[] = [
+  { channel: 'linkedin', aim: '2 posts a week (studies: 2–5)', best: 'Tue–Thu, 10 am or 4 pm (we test both)', min: 2, max: 5 },
+  { channel: 'facebook', aim: '3 posts a week (studies: 2–5)', best: 'Tue–Thu, around noon', min: 3, max: 5 },
+  { channel: 'instagram', aim: '3 posts a week, each with a photo (studies: 3–5)', best: 'Tue–Thu, 11 am–6 pm · skip Fridays', min: 3, max: 5 },
+]
+
+export function guideStatus(planned: number, aim: Aim, waiting: number) {
+  if (waiting >= 8) return { text: 'Buffer almost full', tone: 'warn' as const }
+  if (planned < aim.min) return { text: `Add ${aim.min - planned} more`, tone: 'low' as const }
+  if (planned > aim.max) return { text: 'More than needed', tone: 'low' as const }
+  return { text: 'On track', tone: 'ok' as const }
+}

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ForeverSky.Api/ForeverSky.Api.csproj" />
+  <Project Path="ForeverSky.Business/ForeverSky.Business.csproj" />
+  <Project Path="ForeverSky.Data/ForeverSky.Data.csproj" />
+  <Project Path="ForeverSky.Domain/ForeverSky.Domain.csproj" />
+  <Project Path="ForeverSky.Tests/ForeverSky.Tests.csproj" />
+</Solution>

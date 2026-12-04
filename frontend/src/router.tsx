@@ -1,0 +1,32 @@
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { AdminLayout } from './components/AdminLayout'
+import { RequireAuth } from './components/RequireAuth'
+import { AccountPage } from './pages/admin/AccountPage'
+import { EllaPage } from './pages/admin/EllaPage'
+import { SocialPage } from './pages/admin/SocialPage'
+import { SocialPostPage } from './pages/admin/SocialPostPage'
+import { UsersPage } from './pages/admin/UsersPage'
+import { LoginPage } from './pages/LoginPage'
+import { SetPasswordPage } from './pages/SetPasswordPage'
+
+export const router = createBrowserRouter([
+  { path: '/', element: <Navigate to="/admin" replace /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/set-password', element: <SetPasswordPage /> },
+  {
+    path: '/admin',
+    element: (
+      <RequireAuth>
+        <AdminLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <Navigate to="/admin/social" replace /> },
+      { path: 'account', element: <AccountPage /> },
+      { path: 'users', element: <RequireAuth permission="Users.Manage"><UsersPage /></RequireAuth> },
+      { path: 'ella', element: <RequireAuth permission="AI.Use"><EllaPage /></RequireAuth> },
+      { path: 'social', element: <RequireAuth permission="AI.Use"><SocialPage /></RequireAuth> },
+      { path: 'social/posts/:id', element: <RequireAuth permission="AI.Use"><SocialPostPage /></RequireAuth> },
+    ],
+  },
+])
