@@ -17,3 +17,34 @@ export const adminNav: AdminNavItem[] = [
 export function visibleNav(permissions: readonly Permission[]): AdminNavItem[] {
   return adminNav.filter((item) => !item.permission || permissions.includes(item.permission))
 }
+
+export type TabIconName = 'social' | 'today' | 'sell' | 'clients' | 'more'
+
+export interface BottomTab {
+  label: string
+  icon: TabIconName
+  to?: string
+  permission?: Permission
+}
+
+export const bottomTabs: BottomTab[] = [
+  { label: 'Social', icon: 'social', to: '/admin/social', permission: 'AI.Use' },
+  { label: 'Today', icon: 'today' },
+  { label: 'Sell', icon: 'sell' },
+  { label: 'Clients', icon: 'clients' },
+  { label: 'More', icon: 'more', to: '/admin/more' },
+]
+
+export function tabIsOpen(tab: BottomTab, permissions: readonly Permission[]): boolean {
+  return tab.to !== undefined && (!tab.permission || permissions.includes(tab.permission))
+}
+
+export function activeTab(pathname: string): string {
+  if (pathname === '/admin/social' || pathname.startsWith('/admin/social/')) return 'Social'
+  return 'More'
+}
+
+export function moreNav(permissions: readonly Permission[]): AdminNavItem[] {
+  const inTabs = new Set(bottomTabs.map((t) => t.to))
+  return visibleNav(permissions).filter((item) => !inTabs.has(item.to))
+}

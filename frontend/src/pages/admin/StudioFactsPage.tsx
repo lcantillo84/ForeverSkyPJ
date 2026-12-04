@@ -5,9 +5,9 @@ import { errorMessage } from '../../lib/http'
 import { factCategories, groupFacts } from '../../lib/studioFacts'
 
 const panel = 'flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-white p-[18px]'
-const field = 'min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-[15px] text-slate-900'
-const primary = 'min-h-11 rounded-[10px] bg-brand-blue px-4 text-[15px] font-semibold text-white hover:bg-brand-navy disabled:opacity-60'
-const plain = 'min-h-11 rounded-[10px] border border-line bg-white px-4 text-[15px] font-semibold text-slate-900 hover:border-brand-blue disabled:opacity-60'
+const field = 'min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-[15px] text-stone-900'
+const primary = 'min-h-11 rounded-[10px] bg-brand-gold px-4 text-[15px] font-semibold text-white hover:bg-brand-ink disabled:opacity-60'
+const plain = 'min-h-11 rounded-[10px] border border-line bg-white px-4 text-[15px] font-semibold text-stone-900 hover:border-brand-gold disabled:opacity-60'
 
 function FactForm({ start, onDone, submitLabel }: { start: { category: StudioFactCategory; title: string; text: string; id?: string }; onDone: () => void; submitLabel: string }) {
   const add = useAddStudioFact()
@@ -25,16 +25,16 @@ function FactForm({ start, onDone, submitLabel }: { start: { category: StudioFac
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap gap-2.5">
-        <label className="flex flex-[1_1_160px] flex-col gap-1 text-[13px] font-semibold text-slate-600">Category
+        <label className="flex flex-[1_1_160px] flex-col gap-1 text-[13px] font-semibold text-stone-600">Category
           <select value={category} onChange={(e) => setCategory(e.target.value as StudioFactCategory)} className={field}>
             {factCategories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
         </label>
-        <label className="flex flex-[2_1_220px] flex-col gap-1 text-[13px] font-semibold text-slate-600">Title
+        <label className="flex flex-[2_1_220px] flex-col gap-1 text-[13px] font-semibold text-stone-600">Title
           <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Gold-filled Figaro" className={field} />
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-[13px] font-semibold text-slate-600">Fact
+      <label className="flex flex-col gap-1 text-[13px] font-semibold text-stone-600">Fact
         <textarea rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="Gold-filled tier. New this month." className={`${field} py-2.5`} />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -50,11 +50,11 @@ function FactRow({ fact }: { fact: StudioFact }) {
   const remove = useDeleteStudioFact()
   const [editing, setEditing] = useState(false)
   const [sure, setSure] = useState(false)
-  if (editing) return <li className="rounded-xl border border-brand-blue p-3"><FactForm start={fact} onDone={() => setEditing(false)} submitLabel="Save" /></li>
+  if (editing) return <li className="rounded-xl border border-brand-gold p-3"><FactForm start={fact} onDone={() => setEditing(false)} submitLabel="Save" /></li>
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line p-3">
-      <span className="text-[15px] font-bold text-brand-navy">{fact.title}</span>
-      <p className="m-0 text-sm whitespace-pre-wrap text-slate-800">{fact.text}</p>
+      <span className="text-[15px] font-bold text-brand-ink">{fact.title}</span>
+      <p className="m-0 text-sm whitespace-pre-wrap text-stone-800">{fact.text}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setEditing(true)} className={plain}>Edit</button>
         {sure
@@ -72,24 +72,24 @@ export function StudioFactsPage() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">What Sky is allowed to say</span>
-        <h1 className="text-3xl font-bold text-brand-navy">Studio Facts</h1>
-        <p className="m-0 text-[15px] text-slate-600">Sky writes posts only from these facts. Keep prices and events up to date: a post with a price that isn't here can't be approved.</p>
+        <span className="text-xs font-semibold tracking-wider text-brand-gold uppercase">What Sky is allowed to say</span>
+        <h1 className="text-3xl font-bold text-brand-ink">Studio Facts</h1>
+        <p className="m-0 text-[15px] text-stone-600">Sky writes posts only from these facts. Keep prices and events up to date: a post with a price that isn't here can't be approved.</p>
       </header>
       <section aria-label="Add a fact" className={panel}>
-        <span className="text-sm font-bold text-brand-navy">Add a fact</span>
+        <span className="text-sm font-bold text-brand-ink">Add a fact</span>
         <FactForm start={{ category: 'Chains', title: '', text: '' }} onDone={() => undefined} submitLabel="Add fact" />
       </section>
-      {isPending && <p className="text-slate-500">Loading…</p>}
+      {isPending && <p className="text-stone-500">Loading…</p>}
       {isError && <p className="text-red-600">Could not load Studio Facts.</p>}
       {data && groupFacts(data).map((group) => (
         <section key={group.key} aria-label={group.label} className={panel}>
           <div className="flex flex-col gap-0.5">
-            <h2 className="m-0 text-lg font-bold text-brand-navy">{group.label}</h2>
-            <span className="text-[13px] text-slate-600">{group.hint}</span>
+            <h2 className="m-0 text-lg font-bold text-brand-ink">{group.label}</h2>
+            <span className="text-[13px] text-stone-600">{group.hint}</span>
           </div>
           {group.facts.length === 0
-            ? <p className="m-0 text-sm text-slate-500">Nothing here yet.</p>
+            ? <p className="m-0 text-sm text-stone-500">Nothing here yet.</p>
             : <ul className="m-0 flex list-none flex-col gap-2 p-0">{group.facts.map((f) => <FactRow key={f.id} fact={f} />)}</ul>}
         </section>
       ))}

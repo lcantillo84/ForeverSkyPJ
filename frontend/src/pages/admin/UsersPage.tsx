@@ -6,11 +6,11 @@ import { useMe } from '../../hooks/useAuth'
 import { useCreateUser, useDeleteUser, useResetPassword, useUpdateUser, useUsers } from '../../hooks/useUsers'
 import { errorMessage } from '../../lib/http'
 
-const input = 'mt-1 w-full rounded-md border border-line bg-white px-3 py-2 focus:border-brand-blue focus:outline-none'
+const input = 'mt-1 w-full rounded-md border border-line bg-white px-3 py-2 focus:border-brand-gold focus:outline-none'
 const button = 'min-h-10 rounded-lg px-4 text-sm font-semibold'
 
 function status(u: UserSummary) {
-  if (!u.isActive) return { label: 'Disabled', style: 'bg-slate-100 text-slate-600' }
+  if (!u.isActive) return { label: 'Disabled', style: 'bg-stone-100 text-stone-600' }
   if (!u.hasPassword) return { label: 'Invited', style: 'bg-amber-50 text-amber-800' }
   return { label: 'Active', style: 'bg-green-50 text-green-800' }
 }
@@ -19,12 +19,12 @@ function LinkBox({ result, onClose }: { result: PasswordLink; onClose: () => voi
   const [copied, setCopied] = useState(false)
   const copy = () => navigator.clipboard.writeText(result.link).then(() => setCopied(true), () => setCopied(false))
   return (
-    <section role="status" className="flex flex-col gap-3 rounded-2xl border border-brand-blue bg-brand-ice p-5">
-      <h2 className="text-lg text-brand-navy">Send this link to {result.user.displayName}</h2>
+    <section role="status" className="flex flex-col gap-3 rounded-2xl border border-brand-gold bg-brand-cream p-5">
+      <h2 className="text-lg text-brand-ink">Send this link to {result.user.displayName}</h2>
       <p className="text-sm">They open it and choose their own password. It works <strong>once</strong> and expires in <strong>24 hours</strong>. It is shown only now.</p>
       <input readOnly value={result.link} onFocus={(e) => e.target.select()} aria-label="Set-password link" className={`${input} font-mono text-xs`} />
       <div className="flex gap-2">
-        <button type="button" onClick={copy} className={`${button} bg-brand-blue text-white`}>{copied ? 'Copied' : 'Copy link'}</button>
+        <button type="button" onClick={copy} className={`${button} bg-brand-gold text-white`}>{copied ? 'Copied' : 'Copy link'}</button>
         <button type="button" onClick={onClose} className={`${button} border border-line bg-white`}>Done</button>
       </div>
     </section>
@@ -36,13 +36,13 @@ function Activity() {
   if (!data?.length) return null
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg text-brand-navy">Recent activity</h2>
+      <h2 className="text-lg text-brand-ink">Recent activity</h2>
       <ul className="max-h-96 overflow-y-auto rounded-2xl border border-line bg-white text-sm">
         {data.map((e, i) => (
           <li key={i} className="grid gap-x-4 border-t border-line px-5 py-2.5 first:border-t-0 sm:grid-cols-[150px_1fr_1fr]">
-            <span className="tabular-nums text-slate-500">{new Date(e.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-            <span>{e.action}{e.target && <span className="text-slate-500"> · {e.target}</span>}</span>
-            <span className="truncate text-slate-500">{e.actor}</span>
+            <span className="tabular-nums text-stone-500">{new Date(e.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+            <span>{e.action}{e.target && <span className="text-stone-500"> · {e.target}</span>}</span>
+            <span className="truncate text-stone-500">{e.actor}</span>
           </li>
         ))}
       </ul>
@@ -76,18 +76,18 @@ function UserRow({ user, isMe, onLink }: { user: UserSummary; isMe: boolean; onL
           </label>
           <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={active} disabled={isMe} onChange={(e) => setActive(e.target.checked)} />Active</label>
           <div className="flex gap-2">
-            <button type="submit" disabled={update.isPending} className={`${button} bg-brand-blue text-white`}>Save</button>
+            <button type="submit" disabled={update.isPending} className={`${button} bg-brand-gold text-white`}>Save</button>
             <button type="button" onClick={() => setMode('view')} className={`${button} border border-line`}>Cancel</button>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <span className="font-semibold">{user.displayName}{isMe && <span className="font-normal text-slate-500"> (you)</span>}</span>
-            <span className="truncate text-sm text-slate-500">{user.email}</span>
+            <span className="font-semibold">{user.displayName}{isMe && <span className="font-normal text-stone-500"> (you)</span>}</span>
+            <span className="truncate text-sm text-stone-500">{user.email}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-slate-600">{user.roles.join(', ')}</span>
+            <span className="text-sm text-stone-600">{user.roles.join(', ')}</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.style}`}>{s.label}</span>
             {mode === 'delete' ? (
               <>
@@ -133,11 +133,11 @@ export function UsersPage() {
     <div className="flex max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Owner only</span>
-          <h1 className="text-3xl text-brand-navy">Users</h1>
-          <p className="text-slate-600">New people get a one-time link to choose their own password. Nobody's password is ever shown or shared.</p>
+          <span className="text-xs font-semibold tracking-wider text-brand-gold uppercase">Owner only</span>
+          <h1 className="text-3xl text-brand-ink">Users</h1>
+          <p className="text-stone-600">New people get a one-time link to choose their own password. Nobody's password is ever shown or shared.</p>
         </div>
-        {!adding && <button type="button" onClick={() => setAdding(true)} className="min-h-11 rounded-lg bg-brand-blue px-5 font-semibold text-white hover:bg-brand-navy">Add user</button>}
+        {!adding && <button type="button" onClick={() => setAdding(true)} className="min-h-11 rounded-lg bg-brand-gold px-5 font-semibold text-white hover:bg-brand-ink">Add user</button>}
       </header>
 
       {link && <LinkBox result={link} onClose={() => setLink(null)} />}
@@ -150,14 +150,14 @@ export function UsersPage() {
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })} className={input}>{roles.map((r) => <option key={r}>{r}</option>)}</select>
           </label>
           <div className="flex gap-2">
-            <button type="submit" disabled={create.isPending} className={`${button} bg-brand-blue text-white`}>Create</button>
+            <button type="submit" disabled={create.isPending} className={`${button} bg-brand-gold text-white`}>Create</button>
             <button type="button" onClick={() => setAdding(false)} className={`${button} border border-line`}>Cancel</button>
           </div>
           {create.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-4">{errorMessage(create.error)}</p>}
         </form>
       )}
 
-      {isPending && <p className="text-slate-500">Loading…</p>}
+      {isPending && <p className="text-stone-500">Loading…</p>}
       {isError && <p className="text-red-600">Could not load users.</p>}
       {users && (
         <ul className="rounded-2xl border border-line bg-white">

@@ -68,17 +68,17 @@ export function LineChart({ rows, series, xTicks, xTitle, marker, label, height 
         <svg width={width} height={height} role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={() => setIdx(null)} className="block touch-pan-y">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={M.left} x2={M.left + iw} y1={Y(t)} y2={Y(t)} className="stroke-slate-200" />
-              <text x={M.left - 8} y={Y(t)} textAnchor="end" dominantBaseline="middle" className="fill-slate-500 text-[13px] tabular-nums">{t}°</text>
+              <line x1={M.left} x2={M.left + iw} y1={Y(t)} y2={Y(t)} className="stroke-stone-200" />
+              <text x={M.left - 8} y={Y(t)} textAnchor="end" dominantBaseline="middle" className="fill-stone-500 text-[13px] tabular-nums">{t}°</text>
             </g>
           ))}
           {xTicks.map((t, i) => (
-            <text key={t.value} x={X(t.value)} y={M.top + ih + 18} textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'} className="fill-slate-500 text-[13px]">{t.label}</text>
+            <text key={t.value} x={X(t.value)} y={M.top + ih + 18} textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'} className="fill-stone-500 text-[13px]">{t.label}</text>
           ))}
           {marker && (
             <g>
-              <line x1={X(marker.x)} x2={X(marker.x)} y1={M.top} y2={M.top + ih} strokeDasharray="3 3" className="stroke-brand-navy" />
-              <text x={X(marker.x) + 6} y={M.top + 12} className="fill-brand-navy text-xs">{marker.label}</text>
+              <line x1={X(marker.x)} x2={X(marker.x)} y1={M.top} y2={M.top + ih} strokeDasharray="3 3" className="stroke-brand-ink" />
+              <text x={X(marker.x) + 6} y={M.top + 12} className="fill-brand-ink text-xs">{marker.label}</text>
             </g>
           )}
           {series.map((s) => (
@@ -94,7 +94,7 @@ export function LineChart({ rows, series, xTicks, xTitle, marker, label, height 
           ))}
           {hover && (
             <g pointerEvents="none">
-              <line x1={hx} x2={hx} y1={M.top} y2={M.top + ih} className="stroke-slate-400" />
+              <line x1={hx} x2={hx} y1={M.top} y2={M.top + ih} className="stroke-stone-400" />
               {series.map((s) => hover[s.key] != null && (
                 <circle key={s.key} cx={hx} cy={Y(hover[s.key] as number)} r={4} fill={s.color} stroke="white" strokeWidth={2} />
               ))}
@@ -103,13 +103,13 @@ export function LineChart({ rows, series, xTicks, xTitle, marker, label, height 
         </svg>
       )}
       {hover && (
-        <div role="status" className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-lg border border-slate-200 bg-white p-2.5 text-[13px] shadow-lg" style={hx + 200 > width ? { right: width - hx + 14 } : { left: hx + 14 }}>
-          <div className="mb-1 text-xs text-slate-500">{xTitle(hover.x as number)}</div>
+        <div role="status" className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-lg border border-stone-200 bg-white p-2.5 text-[13px] shadow-lg" style={hx + 200 > width ? { right: width - hx + 14 } : { left: hx + 14 }}>
+          <div className="mb-1 text-xs text-stone-500">{xTitle(hover.x as number)}</div>
           {series.filter((s) => hover[s.key] != null).map((s) => (
             <div key={s.key} className="flex items-center gap-2">
               <span className="inline-block h-0.5 w-4" style={{ background: s.color }} />
               <strong className="tabular-nums">{(hover[s.key] as number).toFixed(1)}°F</strong>
-              <span className="text-slate-500">{s.label}</span>
+              <span className="text-stone-500">{s.label}</span>
             </div>
           ))}
         </div>
@@ -120,7 +120,7 @@ export function LineChart({ rows, series, xTicks, xTitle, marker, label, height 
 
 export function ChartLegend({ series }: { series: ChartSeries[] }) {
   return (
-    <ul className="flex flex-wrap gap-4 text-[13px] text-slate-500">
+    <ul className="flex flex-wrap gap-4 text-[13px] text-stone-500">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
           <span className="inline-block w-4.5" style={{ borderTop: `${s.dashed ? '2px dashed' : '3px solid'} ${s.color}` }} />

@@ -8,10 +8,10 @@ import { Accounts } from './SocialPage'
 
 const steps = ['Idea', "Sky's draft", 'Fine-tune', 'Approve & schedule', 'Posted']
 const panel = 'flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-white p-[18px]'
-const field = 'min-h-11 rounded-[10px] border border-line bg-white px-3 text-[15px] text-slate-900'
-const primary = 'min-h-11 rounded-[10px] bg-brand-blue px-4 text-[15px] font-semibold text-white hover:bg-brand-navy disabled:opacity-60'
-const plain = 'min-h-11 rounded-[10px] border border-line bg-white px-4 text-[15px] font-semibold text-slate-900 hover:border-brand-blue disabled:opacity-60'
-const chip = 'min-h-9 rounded-full border border-line bg-white px-3 text-[13px] font-semibold hover:border-brand-blue disabled:opacity-60'
+const field = 'min-h-11 rounded-[10px] border border-line bg-white px-3 text-[15px] text-stone-900'
+const primary = 'min-h-11 rounded-[10px] bg-brand-gold px-4 text-[15px] font-semibold text-white hover:bg-brand-ink disabled:opacity-60'
+const plain = 'min-h-11 rounded-[10px] border border-line bg-white px-4 text-[15px] font-semibold text-stone-900 hover:border-brand-gold disabled:opacity-60'
+const chip = 'min-h-9 rounded-full border border-line bg-white px-3 text-[13px] font-semibold hover:border-brand-gold disabled:opacity-60'
 
 function Stepper({ at }: { at: number }) {
   return (
@@ -22,9 +22,9 @@ function Stepper({ at }: { at: number }) {
         const now = n === at && at !== 5
         return (
           <li key={name} className="flex flex-[1_1_auto] items-center gap-2" aria-current={now ? 'step' : undefined}>
-            <span className={`flex size-[30px] flex-none items-center justify-center rounded-full font-bold ${done ? 'bg-[#1f8a4c] text-white' : now ? 'bg-brand-blue text-white ring-4 ring-[#cfe3ff]' : 'border-2 border-slate-300 text-slate-400'}`}>{done ? '✓' : n}</span>
-            <span className={`text-sm font-semibold ${done ? 'text-[#0f5132]' : now ? 'font-bold text-brand-navy' : 'text-slate-500'}`}>{name}</span>
-            {n < steps.length && <span aria-hidden="true" className="h-0.5 min-w-4 flex-1 bg-slate-300" />}
+            <span className={`flex size-[30px] flex-none items-center justify-center rounded-full font-bold ${done ? 'bg-[#1f8a4c] text-white' : now ? 'bg-brand-gold text-white ring-4 ring-brand-cream' : 'border-2 border-stone-300 text-stone-500'}`}>{done ? '✓' : n}</span>
+            <span className={`text-sm font-semibold ${done ? 'text-[#0f5132]' : now ? 'font-bold text-brand-ink' : 'text-stone-500'}`}>{name}</span>
+            {n < steps.length && <span aria-hidden="true" className="h-0.5 min-w-4 flex-1 bg-stone-300" />}
           </li>
         )
       })}
@@ -34,9 +34,9 @@ function Stepper({ at }: { at: number }) {
 
 function FactCheck({ detail }: { detail: SocialPostDetail }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-[#e3e9f3] pt-3">
-      <span className="text-sm font-bold text-brand-navy">Fact check</span>
-      {lengthNote(detail.post.channels, detail.post.text) && <div className="flex gap-2.5 text-sm"><span className="font-bold text-slate-600">Tip</span><span>{lengthNote(detail.post.channels, detail.post.text)}</span></div>}
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <span className="text-sm font-bold text-brand-ink">Fact check</span>
+      {lengthNote(detail.post.channels, detail.post.text) && <div className="flex gap-2.5 text-sm"><span className="font-bold text-stone-600">Tip</span><span>{lengthNote(detail.post.channels, detail.post.text)}</span></div>}
       {detail.check.map((c) => (
         <div key={c.text} className="flex gap-2.5 text-sm">
           <span className={`font-bold ${c.kind === 'OK' ? 'text-[#0f5132]' : 'text-[#8F1D3F]'}`}>{c.kind}</span>
@@ -53,17 +53,17 @@ function AskSky({ detail }: { detail: SocialPostDetail }) {
   const send = (instruction: string) => revise.mutate({ id: detail.post.id, instruction }, { onSuccess: () => setAsk('') })
   return (
     <>
-      <div className="flex max-h-[360px] flex-col gap-2.5 overflow-auto rounded-xl bg-slate-50 p-3">
+      <div className="flex max-h-[360px] flex-col gap-2.5 overflow-auto rounded-xl bg-stone-50 p-3">
         {[...detail.versions].reverse().map((v) => (
           <div key={v.number} className="flex flex-col gap-2.5">
-            {askedSky(v) && <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-brand-blue px-3.5 py-2.5 text-sm text-white">{v.instruction}</div>}
+            {askedSky(v) && <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-brand-gold px-3.5 py-2.5 text-sm text-white">{v.instruction}</div>}
             <div className="flex max-w-[90%] flex-col gap-1 self-start">
-              <span className="text-xs font-bold text-[#4c1d95]">{versionBy(v)}</span>
-              <div className="rounded-[14px_14px_14px_4px] bg-[#f1ebfb] px-3.5 py-2.5 text-sm text-[#1e1b4b]">{versionLine(v)}</div>
+              <span className="text-xs font-bold text-brand-ink">{versionBy(v)}</span>
+              <div className="rounded-[14px_14px_14px_4px] bg-brand-cream px-3.5 py-2.5 text-sm text-stone-900">{versionLine(v)}</div>
             </div>
           </div>
         ))}
-        {revise.isPending && <p className="text-sm text-slate-600">Sky is rewriting…</p>}
+        {revise.isPending && <p className="text-sm text-stone-600">Sky is rewriting…</p>}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {quickAsks.map((q) => <button key={q} type="button" disabled={revise.isPending} onClick={() => send(q)} className={chip}>{q}</button>)}
@@ -85,19 +85,19 @@ function EditMyself({ post }: { post: SocialPost }) {
   const [text, setText] = useState(post.text)
   const discard = () => setText(post.text)
   const onSave = () => save.mutate({ id: post.id, text: text.trim() })
-  const box = 'w-full rounded-[10px] border-2 border-brand-blue p-3 text-[15px] leading-normal'
+  const box = 'w-full rounded-[10px] border-2 border-brand-gold p-3 text-[15px] leading-normal'
   return (
     <>
       <label className="flex flex-col gap-1.5">
-        <span className="flex justify-between text-[13px] font-semibold text-slate-600"><span>Your text · {post.channels.map((c) => channelNames[c] ?? c).join(' + ')}</span><span className="tabular-nums">{text.length.toLocaleString()} / {textLimits.text.toLocaleString()}</span></span>
+        <span className="flex justify-between text-[13px] font-semibold text-stone-600"><span>Your text · {post.channels.map((c) => channelNames[c] ?? c).join(' + ')}</span><span className="tabular-nums">{text.length.toLocaleString()} / {textLimits.text.toLocaleString()}</span></span>
         <textarea rows={9} value={text} maxLength={textLimits.text} onChange={(e) => setText(e.target.value)} className={box} />
       </label>
-      {lengthNote(post.channels, text) && <span className="text-[13px] text-slate-600">{lengthNote(post.channels, text)}</span>}
+      {lengthNote(post.channels, text) && <span className="text-[13px] text-stone-600">{lengthNote(post.channels, text)}</span>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onSave} disabled={!text.trim() || save.isPending} className={primary}>{save.isPending ? 'Saving…' : 'Save my version'}</button>
         <button type="button" onClick={discard} className={plain}>Discard changes</button>
       </div>
-      <span className="text-[13px] text-slate-600">Your words are kept exactly as you write them. Sky only runs the fact check, and you can switch back to Ask Sky anytime.</span>
+      <span className="text-[13px] text-stone-600">Your words are kept exactly as you write them. Sky only runs the fact check, and you can switch back to Ask Sky anytime.</span>
       {save.isSuccess && <p role="status" className="text-sm text-green-700">Saved as version {save.data.version}.</p>}
       {save.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(save.error)}</p>}
     </>
@@ -129,12 +129,12 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
         <div className="flex gap-1.5" role="tablist" aria-label="Preview channel">
           {post.channels.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={c === channel} onClick={() => setPicked(c)}
-              className={`min-h-9 rounded-full px-3.5 text-[13px] font-semibold ${c === channel ? 'bg-brand-navy text-white' : 'border border-line bg-white text-slate-900'}`}>{channelNames[c] ?? c}</button>
+              className={`min-h-9 rounded-full px-3.5 text-[13px] font-semibold ${c === channel ? 'bg-brand-ink text-white' : 'border border-line bg-white text-stone-900'}`}>{channelNames[c] ?? c}</button>
           ))}
         </div>
-        <span className="text-[13px] text-slate-600">
+        <span className="text-[13px] text-stone-600">
           Version {post.version} of {post.version}{post.byOwner ? ' · yours' : ''}
-          {draft && post.version > 1 && <> · <button type="button" disabled={undo.isPending} onClick={() => undo.mutate(post.id)} className="font-semibold text-brand-blue underline">Undo</button></>}
+          {draft && post.version > 1 && <> · <button type="button" disabled={undo.isPending} onClick={() => undo.mutate(post.id)} className="font-semibold text-brand-gold underline">Undo</button></>}
         </span>
       </div>
       {undo.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(undo.error)}</p>}
@@ -142,13 +142,13 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
         <div className="px-3.5 py-3 text-sm font-bold">{channelNames[channel] ?? channel}</div>
         {post.photoId
           ? <img src={photoUrl(post.photoId)} alt={post.photoIdea || 'Post photo'} className="max-h-[300px] w-full object-cover" />
-          : <div className="flex aspect-square max-h-[300px] w-full items-end justify-center bg-slate-100 p-2.5"><span className="rounded-md bg-white/90 px-2 py-1 text-xs font-semibold">Photo idea: {post.photoIdea || 'none yet'}</span></div>}
+          : <div className="flex aspect-square max-h-[300px] w-full items-end justify-center bg-stone-100 p-2.5"><span className="rounded-md bg-white/90 px-2 py-1 text-xs font-semibold">Photo idea: {post.photoIdea || 'none yet'}</span></div>}
         <p className="m-0 px-3.5 py-3 text-sm leading-relaxed whitespace-pre-wrap">{text}</p>
         {draft && (
           <div className="flex flex-col gap-2 px-3.5 pb-3.5">
-            {post.photoId && <span className="text-xs text-slate-600">Photo: {consent ? consentLabels[consent] : 'not marked yet. Upload it again and choose what it shows.'}</span>}
+            {post.photoId && <span className="text-xs text-stone-600">Photo: {consent ? consentLabels[consent] : 'not marked yet. Upload it again and choose what it shows.'}</span>}
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1 text-[13px] font-semibold text-slate-700">What's in the photo? (required)</legend>
+              <legend className="mb-1 text-[13px] font-semibold text-stone-700">What's in the photo? (required)</legend>
               {(Object.keys(consentLabels) as PhotoConsent[]).map((k) => (
                 <label key={k} className="flex min-h-9 items-center gap-2 text-sm">
                   <input type="radio" name={`consent-${post.id}`} checked={kind === k} onChange={() => setKind(k)} />{consentLabels[k]}
@@ -159,8 +159,8 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
               {upload.isPending ? 'Uploading…' : post.photoId ? 'Change photo' : 'Add photo'}
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} disabled={upload.isPending || !kind} className="sr-only" />
             </label>
-            {!kind && <span className="text-xs text-slate-600">Choose what's in the photo first. A client photo needs their OK.</span>}
-            {!post.photoId && needsPhoto.length > 0 && <span className="text-xs text-slate-600">{needsPhoto.map((c) => channelNames[c]).join(' and ')} need{needsPhoto.length === 1 ? 's' : ''} a photo. Without one, {needsPhoto.length === 1 ? 'it is' : 'they are'} skipped.</span>}
+            {!kind && <span className="text-xs text-stone-600">Choose what's in the photo first. A client photo needs their OK.</span>}
+            {!post.photoId && needsPhoto.length > 0 && <span className="text-xs text-stone-600">{needsPhoto.map((c) => channelNames[c]).join(' and ')} need{needsPhoto.length === 1 ? 's' : ''} a photo. Without one, {needsPhoto.length === 1 ? 'it is' : 'they are'} skipped.</span>}
             {(photoError || upload.isError) && <span role="alert" className="text-sm text-red-700">{photoError || errorMessage(upload.error)}</span>}
           </div>
         )}
@@ -189,10 +189,10 @@ function Schedule({ detail, approve }: { detail: SocialPostDetail; approve: Retu
   return (
     <section aria-label="Schedule" className={panel}>
       <div className="flex flex-wrap gap-2.5">
-        <label className="flex flex-[1_1_150px] flex-col gap-1 text-[13px] font-semibold text-slate-600">Day
+        <label className="flex flex-[1_1_150px] flex-col gap-1 text-[13px] font-semibold text-stone-600">Day
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
         </label>
-        <label className="flex flex-[1_1_110px] flex-col gap-1 text-[13px] font-semibold text-slate-600">Time (Eastern)
+        <label className="flex flex-[1_1_110px] flex-col gap-1 text-[13px] font-semibold text-stone-600">Time (Eastern)
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} />
         </label>
       </div>
@@ -203,7 +203,7 @@ function Schedule({ detail, approve }: { detail: SocialPostDetail; approve: Retu
         className="min-h-11 rounded-[10px] bg-[#1f8a4c] px-4 text-[15px] font-semibold text-white hover:bg-[#166b3a] disabled:opacity-60">
         {busy ? 'Scheduling…' : '✓ Approve & schedule'}
       </button>
-      <span className="text-xs text-slate-600">{blocked ? 'Fix the fact check lines first.' : 'Buffer posts it at this time. You can cancel until then.'}</span>
+      <span className="text-xs text-stone-600">{blocked ? 'Fix the fact check lines first.' : 'Buffer posts it at this time. You can cancel until then.'}</span>
       {(schedule.isError || approve.isError) && <p role="alert" className="text-sm text-red-700">{errorMessage(schedule.error ?? approve.error)}</p>}
     </section>
   )
@@ -218,12 +218,12 @@ export function SocialPostPage() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Sky writes · you approve · Buffer posts</span>
-        <h1 className="text-3xl font-bold text-brand-navy">Social posts</h1>
+        <span className="text-xs font-semibold tracking-wider text-brand-gold uppercase">Sky writes · you approve · Buffer posts</span>
+        <h1 className="text-3xl font-bold text-brand-ink">Social posts</h1>
       </header>
       <Accounts />
-      <Link to="/admin/social" className="w-fit text-sm font-semibold text-brand-blue no-underline hover:underline">‹ Back to this week</Link>
-      {isPending && <p className="text-slate-500">Loading…</p>}
+      <Link to="/admin/social" className="w-fit text-sm font-semibold text-brand-gold no-underline hover:underline">‹ Back to this week</Link>
+      {isPending && <p className="text-stone-500">Loading…</p>}
       {isError && <p className="text-red-600">Could not load this post.</p>}
       {data && (
         <>
@@ -232,16 +232,16 @@ export function SocialPostPage() {
             <section aria-label="Work with Sky" className={`${panel} flex-[1_1_360px]`}>
               {data.post.status === 'Draft' ? (
                 <>
-                  <div role="tablist" aria-label="How to edit" className="flex gap-1 rounded-xl bg-[#eef2f8] p-1">
+                  <div role="tablist" aria-label="How to edit" className="flex gap-1 rounded-xl bg-brand-cream p-1">
                     {([['sky', '✨ Ask Sky'], ['own', '✎ Edit myself']] as const).map(([m, label]) => (
                       <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                        className={`min-h-10 flex-1 rounded-[9px] text-sm font-bold ${mode === m ? 'bg-brand-navy text-white' : 'text-slate-700'}`}>{label}</button>
+                        className={`min-h-10 flex-1 rounded-[9px] text-sm font-bold ${mode === m ? 'bg-brand-ink text-white' : 'text-stone-700'}`}>{label}</button>
                     ))}
                   </div>
                   {mode === 'sky' ? <AskSky detail={data} /> : <EditMyself key={data.post.version} post={data.post} />}
                 </>
               ) : (
-                <p className="text-[15px] font-semibold text-slate-700">This post is {statusLabel(data.post.status).toLowerCase()}. Only a draft can be changed.</p>
+                <p className="text-[15px] font-semibold text-stone-700">This post is {statusLabel(data.post.status).toLowerCase()}. Only a draft can be changed.</p>
               )}
               <FactCheck detail={data} />
             </section>

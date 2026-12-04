@@ -5,7 +5,7 @@ import { ChartLegend, LineChart, type ChartSeries } from '../../components/LineC
 import { errorMessage } from '../../lib/http'
 import { blocks, type Part } from '../../lib/answerText'
 
-const COLORS = ['#0B5CC0', '#8FB3E3', '#9A5B00', '#5C9E8F', '#B07CC6', '#536079']
+const COLORS = ['#8A6511', '#D9B45A', '#5C7A6B', '#B5838D', '#4F6D8F', '#7A6A55']
 
 function Text({ parts }: { parts: Part[] }) {
   return <>{parts.map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : <span key={i}>{p.text}</span>))}</>
@@ -17,17 +17,17 @@ function Chart({ chart }: { chart: ChartSpec }) {
     const max = Math.max(...chart.series.flatMap((s) => s.values).filter((v): v is number => v != null), 1)
     return (
       <div className="flex flex-col gap-2.5 rounded-xl border border-line p-4">
-        <div className="text-[13px] font-semibold text-brand-navy">{chart.title}</div>
+        <div className="text-[13px] font-semibold text-brand-ink">{chart.title}</div>
         <div className="grid grid-cols-[minmax(0,160px)_minmax(0,1fr)_56px] items-center gap-x-3 gap-y-2 text-sm">
           {chart.labels.flatMap((label, li) => chart.series.map((s, si) => (
             <div key={`${li}-${si}`} className="contents">
               <span className="truncate">{chart.series.length > 1 ? `${label} · ${s.name}` : label}</span>
-              <div className="h-4.5 rounded bg-slate-100"><div className="h-4.5 rounded" style={{ width: `${((s.values[li] ?? 0) / max) * 100}%`, background: COLORS[si % COLORS.length] }} /></div>
+              <div className="h-4.5 rounded bg-stone-100"><div className="h-4.5 rounded" style={{ width: `${((s.values[li] ?? 0) / max) * 100}%`, background: COLORS[si % COLORS.length] }} /></div>
               <span className="tabular-nums">{s.values[li]?.toFixed(1) ?? '–'}</span>
             </div>
           )))}
         </div>
-        <div className="text-xs text-slate-500">Drawn by our code from the data, not typed by the AI.</div>
+        <div className="text-xs text-stone-500">Drawn by our code from the data, not typed by the AI.</div>
       </div>
     )
   }
@@ -37,11 +37,11 @@ function Chart({ chart }: { chart: ChartSpec }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="text-[13px] font-semibold text-brand-navy">{chart.title}</div>
+        <div className="text-[13px] font-semibold text-brand-ink">{chart.title}</div>
         <ChartLegend series={series} />
       </div>
       <LineChart rows={rows} series={series} xTicks={ticks} xTitle={(x) => chart.labels[x] ?? ''} label={chart.title} height={260} />
-      <div className="text-xs text-slate-500">Drawn by our code from the data, not typed by the AI.</div>
+      <div className="text-xs text-stone-500">Drawn by our code from the data, not typed by the AI.</div>
     </div>
   )
 }
@@ -77,25 +77,25 @@ export function SkyPage() {
     <div className="flex max-w-4xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Your studio assistant · ask about the app</span>
-          <h1 className="text-3xl text-brand-navy">Sky</h1>
+          <span className="text-xs font-semibold tracking-wider text-brand-gold uppercase">Your studio assistant · ask about the app</span>
+          <h1 className="text-3xl text-brand-ink">Sky</h1>
         </div>
-        <span className="text-[13px] text-slate-500">
+        <span className="text-[13px] text-stone-500">
           Reads only what your role allows{usage.data && ` · $${usage.data.spentUsd.toFixed(2)} of $${usage.data.capUsd.toFixed(2)} used this month`}
         </span>
       </header>
 
-      {turns.length === 0 && <p className="text-slate-600">Try: "Who can sign in to the app?"</p>}
+      {turns.length === 0 && <p className="text-stone-600">Try: "Who can sign in to the app?"</p>}
 
       {turns.map((t, i) => (
         <div key={i} className="flex flex-col gap-3">
-          <div className="max-w-xl self-end rounded-2xl rounded-br-sm bg-brand-blue px-4 py-3 text-white">{t.question}</div>
-          {!t.reply && !t.error && <p className="text-sm text-slate-500">Looking it up…</p>}
+          <div className="max-w-xl self-end rounded-2xl rounded-br-sm bg-brand-gold px-4 py-3 text-white">{t.question}</div>
+          {!t.reply && !t.error && <p className="text-sm text-stone-500">Looking it up…</p>}
           {t.error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t.error}</p>}
           {t.reply && (
             <>
               {t.reply.steps.length > 0 && (
-                <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+                <div className="flex flex-wrap gap-2 text-xs text-stone-500">
                   {t.reply.steps.map((s, si) => <span key={si} className="rounded-full border border-line bg-white px-2.5 py-0.5">Looked up: {s.label}</span>)}
                 </div>
               )}
@@ -105,12 +105,12 @@ export function SkyPage() {
                   : <ul key={bi} className="flex list-disc flex-col gap-1.5 pl-5">{b.items.map((item, ii) => <li key={ii}><Text parts={item} /></li>)}</ul>)}
                 {t.reply.charts.map((c, ci) => <Chart key={ci} chart={c} />)}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-slate-400">{t.reply.model} · ${t.reply.costUsd.toFixed(4)}</span>
+                  <span className="text-xs text-stone-500">{t.reply.model} · ${t.reply.costUsd.toFixed(4)}</span>
                 </div>
               </article>
               {i === turns.length - 1 && t.reply.followUps.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {t.reply.followUps.map((f) => <button key={f} type="button" onClick={() => submit(f)} className="min-h-10 rounded-full border border-brand-blue bg-white px-3.5 text-sm text-brand-blue">{f}</button>)}
+                  {t.reply.followUps.map((f) => <button key={f} type="button" onClick={() => submit(f)} className="min-h-10 rounded-full border border-brand-gold bg-white px-3.5 text-sm text-brand-gold">{f}</button>)}
                 </div>
               )}
             </>
@@ -121,8 +121,8 @@ export function SkyPage() {
       <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-white p-2 pl-4">
         <label htmlFor="ask" className="sr-only">Your question for Sky</label>
         <input id="ask" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask Sky…" className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" />
-        <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />Think harder</label>
-        <button type="submit" disabled={send.isPending || !question.trim()} className="min-h-11 rounded-lg bg-brand-blue px-5 font-semibold text-white disabled:opacity-60">Ask</button>
+        <label className="flex items-center gap-1.5 text-sm text-stone-600"><input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />Think harder</label>
+        <button type="submit" disabled={send.isPending || !question.trim()} className="min-h-11 rounded-lg bg-brand-gold px-5 font-semibold text-white disabled:opacity-60">Ask</button>
       </form>
     </div>
   )

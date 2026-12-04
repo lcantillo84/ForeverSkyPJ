@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AdminLayout } from './components/AdminLayout'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/admin/AccountPage'
+import { MorePage } from './pages/admin/MorePage'
 import { SkyPage } from './pages/admin/SkyPage'
 import { SocialPage } from './pages/admin/SocialPage'
 import { SocialPostPage } from './pages/admin/SocialPostPage'
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Navigate to="/admin/social" replace /> },
+      { path: 'more', element: <MorePage /> },
       { path: 'account', element: <AccountPage /> },
       { path: 'users', element: <RequireAuth permission="Users.Manage"><UsersPage /></RequireAuth> },
       { path: 'sky', element: <RequireAuth permission="AI.Use"><SkyPage /></RequireAuth> },

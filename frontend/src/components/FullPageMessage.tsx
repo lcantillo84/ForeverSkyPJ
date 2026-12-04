@@ -1,3 +1,3 @@
 export function FullPageMessage({ text }: { text: string }) {
-  return <div className="flex min-h-screen items-center justify-center text-slate-500">{text}</div>
+  return <div className="flex min-h-screen items-center justify-center text-stone-500">{text}</div>
 }

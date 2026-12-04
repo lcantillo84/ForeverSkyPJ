@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { visibleNav } from './adminNav'
+import { activeTab, bottomTabs, moreNav, tabIsOpen, visibleNav } from './adminNav'
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label)
 
@@ -24,5 +24,34 @@ describe('visibleNav', () => {
 
   it('shows nothing with no permissions', () => {
     expect(labels(visibleNav([]))).toEqual([])
+  })
+})
+
+describe('bottom tabs', () => {
+  const owner = ['Users.Manage', 'AI.Use', 'Studio.Edit'] as const
+
+  it('lists Social, Today, Sell, Clients and More in that order', () => {
+    expect(labels(bottomTabs)).toEqual(['Social', 'Today', 'Sell', 'Clients', 'More'])
+  })
+
+  it('opens only Social and More for the owner; the rest are coming soon', () => {
+    expect(labels(bottomTabs.filter((t) => tabIsOpen(t, owner)))).toEqual(['Social', 'More'])
+  })
+
+  it('keeps Social closed without AI', () => {
+    expect(labels(bottomTabs.filter((t) => tabIsOpen(t, ['Studio.Edit'])))).toEqual(['More'])
+  })
+
+  it('marks Social on the board and on a post, More everywhere else', () => {
+    expect(activeTab('/admin/social')).toBe('Social')
+    expect(activeTab('/admin/social/posts/42')).toBe('Social')
+    expect(activeTab('/admin/socialist')).toBe('More')
+    expect(activeTab('/admin/studio-facts')).toBe('More')
+    expect(activeTab('/admin/more')).toBe('More')
+  })
+
+  it('puts every page that is not a tab under More', () => {
+    expect(labels(moreNav([...owner]))).toEqual(['Sky', 'Studio Facts', 'Users'])
+    expect(labels(moreNav(['Studio.Edit']))).toEqual(['Studio Facts'])
   })
 })
