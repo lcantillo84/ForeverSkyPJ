@@ -1,13 +1,12 @@
 import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { photoUrl, type SocialPost, type SocialPostDetail } from '../../api/social'
+import { photoUrl, type PhotoConsent, type SocialPost, type SocialPostDetail } from '../../api/social'
 import { useApprovePost, useRevisePost, useSaveVersion, useSchedulePost, useSocialPost, useUndoVersion, useUploadPhoto } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
-import { askedElla, channelNames, etParts, etToIso, quickAsks, resizePhoto, statusLabel, stepIndex, textLimits, versionBy, versionLine } from '../../lib/social'
+import { allChannels, askedSky, channelNames, consentLabels, etParts, etToIso, lengthNote, photoChannels, quickAsks, resizePhoto, statusLabel, stepIndex, textLimits, versionBy, versionLine } from '../../lib/social'
 import { Accounts } from './SocialPage'
 
-const steps = ['Idea', "Ella's draft", 'Fine-tune', 'Approve & schedule', 'Posted']
-const allChannels = ['instagram', 'facebook', 'linkedin']
+const steps = ['Idea', "Sky's draft", 'Fine-tune', 'Approve & schedule', 'Posted']
 const panel = 'flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-white p-[18px]'
 const field = 'min-h-11 rounded-[10px] border border-line bg-white px-3 text-[15px] text-slate-900'
 const primary = 'min-h-11 rounded-[10px] bg-brand-blue px-4 text-[15px] font-semibold text-white hover:bg-brand-navy disabled:opacity-60'
@@ -37,6 +36,7 @@ function FactCheck({ detail }: { detail: SocialPostDetail }) {
   return (
     <div className="flex flex-col gap-2 border-t border-[#e3e9f3] pt-3">
       <span className="text-sm font-bold text-brand-navy">Fact check</span>
+      {lengthNote(detail.post.channels, detail.post.text) && <div className="flex gap-2.5 text-sm"><span className="font-bold text-slate-600">Tip</span><span>{lengthNote(detail.post.channels, detail.post.text)}</span></div>}
       {detail.check.map((c) => (
         <div key={c.text} className="flex gap-2.5 text-sm">
           <span className={`font-bold ${c.kind === 'OK' ? 'text-[#0f5132]' : 'text-[#8F1D3F]'}`}>{c.kind}</span>
@@ -47,7 +47,7 @@ function FactCheck({ detail }: { detail: SocialPostDetail }) {
   )
 }
 
-function AskElla({ detail }: { detail: SocialPostDetail }) {
+function AskSky({ detail }: { detail: SocialPostDetail }) {
   const revise = useRevisePost()
   const [ask, setAsk] = useState('')
   const send = (instruction: string) => revise.mutate({ id: detail.post.id, instruction }, { onSuccess: () => setAsk('') })
@@ -56,22 +56,22 @@ function AskElla({ detail }: { detail: SocialPostDetail }) {
       <div className="flex max-h-[360px] flex-col gap-2.5 overflow-auto rounded-xl bg-slate-50 p-3">
         {[...detail.versions].reverse().map((v) => (
           <div key={v.number} className="flex flex-col gap-2.5">
-            {askedElla(v) && <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-brand-blue px-3.5 py-2.5 text-sm text-white">{v.instruction}</div>}
+            {askedSky(v) && <div className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-brand-blue px-3.5 py-2.5 text-sm text-white">{v.instruction}</div>}
             <div className="flex max-w-[90%] flex-col gap-1 self-start">
               <span className="text-xs font-bold text-[#4c1d95]">{versionBy(v)}</span>
               <div className="rounded-[14px_14px_14px_4px] bg-[#f1ebfb] px-3.5 py-2.5 text-sm text-[#1e1b4b]">{versionLine(v)}</div>
             </div>
           </div>
         ))}
-        {revise.isPending && <p className="text-sm text-slate-600">Ella is rewriting…</p>}
+        {revise.isPending && <p className="text-sm text-slate-600">Sky is rewriting…</p>}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {quickAsks.map((q) => <button key={q} type="button" disabled={revise.isPending} onClick={() => send(q)} className={chip}>{q}</button>)}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (ask.trim()) send(ask.trim()) }}>
         <label className="flex min-w-0 flex-1">
-          <span className="sr-only">Tell Ella what to change</span>
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Tell Ella what to change…" className={`${field} w-full`} />
+          <span className="sr-only">Tell Sky what to change</span>
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Tell Sky what to change…" className={`${field} w-full`} />
         </label>
         <button type="submit" disabled={!ask.trim() || revise.isPending} className={primary}>Send</button>
       </form>
@@ -83,50 +83,44 @@ function AskElla({ detail }: { detail: SocialPostDetail }) {
 function EditMyself({ post }: { post: SocialPost }) {
   const save = useSaveVersion()
   const [text, setText] = useState(post.text)
-  const [split, setSplit] = useState(post.linkedInText !== null)
-  const [linkedIn, setLinkedIn] = useState(post.linkedInText ?? post.text)
-  const discard = () => { setText(post.text); setSplit(post.linkedInText !== null); setLinkedIn(post.linkedInText ?? post.text) }
-  const onSave = () => save.mutate({ id: post.id, text: text.trim(), linkedInText: split ? linkedIn.trim() : null })
+  const discard = () => setText(post.text)
+  const onSave = () => save.mutate({ id: post.id, text: text.trim() })
   const box = 'w-full rounded-[10px] border-2 border-brand-blue p-3 text-[15px] leading-normal'
   return (
     <>
       <label className="flex flex-col gap-1.5">
-        <span className="flex justify-between text-[13px] font-semibold text-slate-600"><span>Your text · {split ? 'Instagram + Facebook' : 'every channel'}</span><span className="tabular-nums">{text.length.toLocaleString()} / {textLimits.text.toLocaleString()}</span></span>
+        <span className="flex justify-between text-[13px] font-semibold text-slate-600"><span>Your text · {post.channels.map((c) => channelNames[c] ?? c).join(' + ')}</span><span className="tabular-nums">{text.length.toLocaleString()} / {textLimits.text.toLocaleString()}</span></span>
         <textarea rows={9} value={text} maxLength={textLimits.text} onChange={(e) => setText(e.target.value)} className={box} />
       </label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />Different text for LinkedIn</label>
-      {split && (
-        <label className="flex flex-col gap-1.5">
-          <span className="flex justify-between text-[13px] font-semibold text-slate-600"><span>LinkedIn text</span><span className="tabular-nums">{linkedIn.length.toLocaleString()} / {textLimits.linkedIn.toLocaleString()}</span></span>
-          <textarea rows={9} value={linkedIn} maxLength={textLimits.linkedIn} onChange={(e) => setLinkedIn(e.target.value)} className={box} />
-        </label>
-      )}
+      {lengthNote(post.channels, text) && <span className="text-[13px] text-slate-600">{lengthNote(post.channels, text)}</span>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onSave} disabled={!text.trim() || (split && !linkedIn.trim()) || save.isPending} className={primary}>{save.isPending ? 'Saving…' : 'Save my version'}</button>
+        <button type="button" onClick={onSave} disabled={!text.trim() || save.isPending} className={primary}>{save.isPending ? 'Saving…' : 'Save my version'}</button>
         <button type="button" onClick={discard} className={plain}>Discard changes</button>
       </div>
-      <span className="text-[13px] text-slate-600">Your words are kept exactly as you write them. Ella only runs the fact check, and you can switch back to Ask Ella anytime.</span>
+      <span className="text-[13px] text-slate-600">Your words are kept exactly as you write them. Sky only runs the fact check, and you can switch back to Ask Sky anytime.</span>
       {save.isSuccess && <p role="status" className="text-sm text-green-700">Saved as version {save.data.version}.</p>}
       {save.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(save.error)}</p>}
     </>
   )
 }
 
-function Preview({ post }: { post: SocialPost }) {
+function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | null }) {
   const [picked, setPicked] = useState(post.channels[0] ?? 'instagram')
   const channel = post.channels.includes(picked) ? picked : post.channels[0] ?? 'instagram'
   const undo = useUndoVersion()
   const upload = useUploadPhoto()
   const [photoError, setPhotoError] = useState('')
+  const [kind, setKind] = useState<PhotoConsent | null>(null)
   const draft = post.status === 'Draft'
-  const text = channel === 'linkedin' ? post.linkedInText ?? post.text : post.text
+  const text = post.text
+  const needsPhoto = post.channels.filter((c) => photoChannels.includes(c))
 
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (!file || !kind) return
     setPhotoError('')
-    try { upload.mutate({ id: post.id, photo: await resizePhoto(file) }) } catch { setPhotoError('Could not read that photo. Try a JPEG or PNG.') }
+    try { upload.mutate({ id: post.id, photo: await resizePhoto(file), consent: kind }, { onSuccess: () => setKind(null) }) } catch { setPhotoError('Could not read that photo. Try a JPEG or PNG.') }
   }
 
   return (
@@ -151,12 +145,22 @@ function Preview({ post }: { post: SocialPost }) {
           : <div className="flex aspect-square max-h-[300px] w-full items-end justify-center bg-slate-100 p-2.5"><span className="rounded-md bg-white/90 px-2 py-1 text-xs font-semibold">Photo idea: {post.photoIdea || 'none yet'}</span></div>}
         <p className="m-0 px-3.5 py-3 text-sm leading-relaxed whitespace-pre-wrap">{text}</p>
         {draft && (
-          <div className="flex flex-col gap-1 px-3.5 pb-3.5">
-            <label className={`${chip} flex w-fit cursor-pointer items-center rounded-lg`}>
+          <div className="flex flex-col gap-2 px-3.5 pb-3.5">
+            {post.photoId && <span className="text-xs text-slate-600">Photo: {consent ? consentLabels[consent] : 'not marked yet. Upload it again and choose what it shows.'}</span>}
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-[13px] font-semibold text-slate-700">What's in the photo? (required)</legend>
+              {(Object.keys(consentLabels) as PhotoConsent[]).map((k) => (
+                <label key={k} className="flex min-h-9 items-center gap-2 text-sm">
+                  <input type="radio" name={`consent-${post.id}`} checked={kind === k} onChange={() => setKind(k)} />{consentLabels[k]}
+                </label>
+              ))}
+            </fieldset>
+            <label className={`${chip} flex w-fit items-center rounded-lg ${kind ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
               {upload.isPending ? 'Uploading…' : post.photoId ? 'Change photo' : 'Add photo'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} disabled={upload.isPending} className="sr-only" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} disabled={upload.isPending || !kind} className="sr-only" />
             </label>
-            {!post.photoId && post.channels.includes('instagram') && <span className="text-xs text-slate-600">Instagram needs a photo. Without one, Instagram is skipped.</span>}
+            {!kind && <span className="text-xs text-slate-600">Choose what's in the photo first. A client photo needs their OK.</span>}
+            {!post.photoId && needsPhoto.length > 0 && <span className="text-xs text-slate-600">{needsPhoto.map((c) => channelNames[c]).join(' and ')} need{needsPhoto.length === 1 ? 's' : ''} a photo. Without one, {needsPhoto.length === 1 ? 'it is' : 'they are'} skipped.</span>}
             {(photoError || upload.isError) && <span role="alert" className="text-sm text-red-700">{photoError || errorMessage(upload.error)}</span>}
           </div>
         )}
@@ -208,13 +212,13 @@ function Schedule({ detail, approve }: { detail: SocialPostDetail; approve: Retu
 export function SocialPostPage() {
   const { id = '' } = useParams()
   const { data, isPending, isError } = useSocialPost(id)
-  const [mode, setMode] = useState<'ella' | 'own'>('ella')
+  const [mode, setMode] = useState<'sky' | 'own'>('sky')
   const approve = useApprovePost()
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Ella writes · you approve · Buffer posts</span>
+        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Sky writes · you approve · Buffer posts</span>
         <h1 className="text-3xl font-bold text-brand-navy">Social posts</h1>
       </header>
       <Accounts />
@@ -225,16 +229,16 @@ export function SocialPostPage() {
         <>
           <Stepper at={stepIndex(data.post.status)} />
           <div className="flex flex-wrap items-start gap-5">
-            <section aria-label="Work with Ella" className={`${panel} flex-[1_1_360px]`}>
+            <section aria-label="Work with Sky" className={`${panel} flex-[1_1_360px]`}>
               {data.post.status === 'Draft' ? (
                 <>
                   <div role="tablist" aria-label="How to edit" className="flex gap-1 rounded-xl bg-[#eef2f8] p-1">
-                    {([['ella', '✨ Ask Ella'], ['own', '✎ Edit myself']] as const).map(([m, label]) => (
+                    {([['sky', '✨ Ask Sky'], ['own', '✎ Edit myself']] as const).map(([m, label]) => (
                       <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
                         className={`min-h-10 flex-1 rounded-[9px] text-sm font-bold ${mode === m ? 'bg-brand-navy text-white' : 'text-slate-700'}`}>{label}</button>
                     ))}
                   </div>
-                  {mode === 'ella' ? <AskElla detail={data} /> : <EditMyself key={data.post.version} post={data.post} />}
+                  {mode === 'sky' ? <AskSky detail={data} /> : <EditMyself key={data.post.version} post={data.post} />}
                 </>
               ) : (
                 <p className="text-[15px] font-semibold text-slate-700">This post is {statusLabel(data.post.status).toLowerCase()}. Only a draft can be changed.</p>
@@ -242,7 +246,7 @@ export function SocialPostPage() {
               <FactCheck detail={data} />
             </section>
             <section aria-label="Preview" className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
-              <Preview post={data.post} />
+              <Preview post={data.post} consent={data.photoConsent} />
               {data.post.status === 'Draft' && <Schedule key={`${data.post.dueAt}${data.post.channels.join()}`} detail={data} approve={approve} />}
               {approve.isSuccess && (
                 <p role="status" className="rounded-lg bg-[#E1F3E8] p-3 text-sm text-[#14532D]">Scheduled. Buffer posts it on time.{approve.data.skipped.length > 0 && ` ${approve.data.skipped.join(' ')}`}</p>

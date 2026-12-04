@@ -1,6 +1,7 @@
 import { http } from '../lib/http'
 
 export type SocialStatus = 'Draft' | 'Scheduled' | 'Rejected' | 'Posted' | 'Failed'
+export type PhotoConsent = 'Product' | 'ClientOk'
 
 export interface SocialChannel {
   id: string
@@ -26,7 +27,6 @@ export interface SocialPost {
   photoIdea: string
   photoId: string | null
   text: string
-  linkedInText: string | null
   version: number
   byOwner: boolean
   rejectReason: string | null
@@ -52,7 +52,7 @@ export interface SocialPosted {
 export interface SocialIdea {
   id: string
   text: string
-  fromElla: boolean
+  fromSky: boolean
   createdAt: string
   usedAt: string | null
 }
@@ -60,7 +60,6 @@ export interface SocialIdea {
 export interface SocialVersion {
   number: number
   text: string
-  linkedInText: string | null
   byOwner: boolean
   instruction: string | null
   createdAt: string
@@ -75,6 +74,7 @@ export interface SocialPostDetail {
   post: SocialPost
   versions: SocialVersion[]
   check: SocialCheck[]
+  photoConsent: PhotoConsent | null
 }
 
 export interface ApproveResult {
@@ -108,13 +108,14 @@ export const cancelPost = (id: string) => post<SocialPost>(`posts/${id}/cancel`)
 export const rejectPost = ({ id, reason }: { id: string; reason: string }) => post<SocialPost>(`posts/${id}/reject`, { reason })
 export const fetchPost = (id: string) => http<SocialPostDetail>(`/api/social/posts/${id}`)
 export const revisePost = ({ id, instruction }: { id: string; instruction: string }) => post<SocialPost>(`posts/${id}/revise`, { instruction })
-export const saveVersion = ({ id, text, linkedInText }: { id: string; text: string; linkedInText: string | null }) => post<SocialPost>(`posts/${id}/versions`, { text, linkedInText })
+export const saveVersion = ({ id, text }: { id: string; text: string }) => post<SocialPost>(`posts/${id}/versions`, { text })
 export const undoVersion = (id: string) => post<SocialPost>(`posts/${id}/undo`)
 export const schedulePost = ({ id, dueAt, channels }: { id: string; dueAt: string; channels: string[] }) =>
   http<SocialPost>(`/api/social/posts/${id}/schedule`, { method: 'PUT', body: JSON.stringify({ dueAt, channels }) })
-export const uploadPhoto = ({ id, photo }: { id: string; photo: Blob }) => {
+export const uploadPhoto = ({ id, photo, consent }: { id: string; photo: Blob; consent: PhotoConsent }) => {
   const body = new FormData()
   body.append('file', photo, 'photo.jpg')
-  return http<{ photoId: string }>(`/api/social/posts/${id}/photo`, { method: 'POST', body })
+  body.append('consent', consent)
+  return http<{ photoId: string; consent: PhotoConsent }>(`/api/social/posts/${id}/photo`, { method: 'POST', body })
 }
 export const photoUrl = (id: string) => `/api/social/photos/${id}`

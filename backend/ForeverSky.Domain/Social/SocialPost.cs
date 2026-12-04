@@ -9,11 +9,17 @@ public enum SocialPostStatus
     Failed,
 }
 
+public enum PhotoConsent
+{
+    Product,
+    ClientOk,
+}
+
 public class SocialIdea
 {
     public Guid Id { get; set; }
     public string Text { get; set; } = string.Empty;
-    public bool FromElla { get; set; }
+    public bool FromSky { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }
 }
@@ -48,7 +54,6 @@ public class SocialPostVersion
     public Guid PostId { get; set; }
     public int Number { get; set; }
     public string Text { get; set; } = string.Empty;
-    public string? LinkedInText { get; set; }
     public bool ByOwner { get; set; }
     public string? Instruction { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -58,6 +63,7 @@ public class SocialPhoto
 {
     public Guid Id { get; set; }
     public string ContentType { get; set; } = string.Empty;
+    public PhotoConsent? Consent { get; set; }
     public byte[] Bytes { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }

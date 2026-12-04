@@ -118,7 +118,7 @@ namespace ForeverSky.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("FromElla")
+                    b.Property<bool>("FromSky")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Text")
@@ -143,6 +143,10 @@ namespace ForeverSky.Data.Migrations
                     b.Property<byte[]>("Bytes")
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<string>("Consent")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
@@ -256,10 +260,6 @@ namespace ForeverSky.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
-                    b.Property<string>("LinkedInText")
-                        .HasMaxLength(3000)
-                        .HasColumnType("character varying(3000)");
-
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
@@ -285,6 +285,11 @@ namespace ForeverSky.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -301,6 +306,96 @@ namespace ForeverSky.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("studio_facts", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a01"),
+                            Category = "Studio",
+                            Text = "Forever Sky is a permanent jewelry studio in Delray Beach, Florida. Pieces: bracelet, anklet, necklace, ring and hand chain, cut to fit and welded closed.",
+                            Title = "About Forever Sky",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a02"),
+                            Category = "Studio",
+                            Text = "Instagram @foreversky_pj: 14 followers and 1 post so far. Facebook Page: Forever Sky Permanent Jewelry. TikTok is connected too.",
+                            Title = "Social accounts",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a03"),
+                            Category = "Metals",
+                            Text = "Two metal tiers: Silver and Gold-filled.",
+                            Title = "Metals",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a04"),
+                            Category = "Prices",
+                            Text = "Silver: Bracelet $75, Anklet $95, Ring $50, Necklace $130, Hand chain $140.",
+                            Title = "Silver tier prices",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a05"),
+                            Category = "Prices",
+                            Text = "Gold-filled: Bracelet $85, Anklet $125, Ring $60, Necklace $140, Hand chain $150.",
+                            Title = "Gold-filled tier prices",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a06"),
+                            Category = "Chains",
+                            Text = "Standard lengths: Bracelet 7 in, Anklet 10 in, Necklace 16 in, Hand chain 8.5 in, Ring 2.5 in. Every piece is cut to fit.",
+                            Title = "Standard lengths",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a07"),
+                            Category = "Chains",
+                            Text = "Alissa is a Silver tier chain.",
+                            Title = "Alissa",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a08"),
+                            Category = "Aftercare",
+                            Text = "Rinse with water. Clean often with a soft toothbrush and a little dish soap, then pat dry. Keep harsh chemicals away, and limit long pool time, lotion and perfume on the chain.",
+                            Title = "Everyday care",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a09"),
+                            Category = "Aftercare",
+                            Text = "To take a piece off, cut the small jump ring with household scissors or a nail clipper.",
+                            Title = "Taking it off",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a10"),
+                            Category = "Examples",
+                            Text = "A carousel that answers a common worry in plain words: how the weld works, that it takes about a minute, and that a trained artist uses a quality welder and quality chain. Topic and style only; never promise it is safe for everyone.",
+                            Title = "Topic: is permanent jewelry safe?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5b1c3f0e-6a1d-4c39-9d0e-0f6a3c1b2a11"),
+                            Category = "Examples",
+                            Text = "A carousel for hosts: guests pick a chain and get it welded on in real time, so the night feels personal and memorable. Short, warm lines, one idea per slide, ends with an invitation to book.",
+                            Title = "Topic: why book permanent jewelry for your party",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
                 });
 
             modelBuilder.Entity("ForeverSky.Domain.Users.AppUser", b =>

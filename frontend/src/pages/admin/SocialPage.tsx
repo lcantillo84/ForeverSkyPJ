@@ -54,7 +54,7 @@ function DraftActions({ post }: { post: SocialPost }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => approve.mutate(post.id)} className={primary}>{approve.isPending ? 'Scheduling…' : 'Approve'}</button>
         <button type="button" disabled={busy} onClick={() => setRejecting(!rejecting)} className={plain}>Reject</button>
-        <Link to={`/admin/social/posts/${post.id}`} className={`${plain} flex items-center no-underline`}>Fine-tune with Ella →</Link>
+        <Link to={`/admin/social/posts/${post.id}`} className={`${plain} flex items-center no-underline`}>Fine-tune with Sky →</Link>
       </div>
       {rejecting && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Why reject">
@@ -62,7 +62,7 @@ function DraftActions({ post }: { post: SocialPost }) {
           {rejectReasons.map((reason) => (
             <button key={reason} type="button" disabled={busy} onClick={() => reject.mutate({ id: post.id, reason }, { onSuccess: () => setRejecting(false) })} className={plain}>{reason}</button>
           ))}
-          {reject.isPending && <span className="text-sm text-slate-600">Ella is writing a new one…</span>}
+          {reject.isPending && <span className="text-sm text-slate-600">Sky is writing a new one…</span>}
         </div>
       )}
       {approve.data && approve.data.skipped.length > 0 && <p role="status" className="text-sm text-slate-700">{approve.data.skipped.join(' ')}</p>}
@@ -122,12 +122,12 @@ function Week() {
               className={`min-h-10 px-4 text-sm capitalize ${view === v ? 'bg-brand-navy font-bold text-white' : 'font-semibold text-slate-900'}`}>{v}</button>
           ))}
         </div>
-        <button type="button" disabled={plan.isPending} onClick={() => plan.mutate(week)} className={primary}>{plan.isPending ? 'Ella is writing…' : 'Ella: plan this week'}</button>
+        <button type="button" disabled={plan.isPending} onClick={() => plan.mutate(week)} className={primary}>{plan.isPending ? 'Sky is writing…' : 'Sky: plan this week'}</button>
       </div>
       {plan.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(plan.error)}</p>}
       {isPending && <p className="text-slate-500">Loading…</p>}
       {isError && <p className="text-red-600">Could not load the posts.</p>}
-      {data && data.length === 0 && <p className="rounded-[14px] border border-line bg-white p-6 font-semibold text-slate-600">No posts this week yet. Press “Ella: plan this week”.</p>}
+      {data && data.length === 0 && <p className="rounded-[14px] border border-line bg-white p-6 font-semibold text-slate-600">No posts this week yet. Press “Sky: plan this week”.</p>}
       {data && (view === 'board' ? <Board week={week} posts={data} /> : data.map((p) => <PostCard key={p.id} post={p} />))}
     </>
   )
@@ -149,7 +149,7 @@ function Ideas() {
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Save an idea for a post" className="min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-sm text-slate-900" />
         </label>
         <button type="submit" disabled={!text.trim() || add.isPending} className={`${primary} min-h-11`}>Save idea</button>
-        <button type="button" disabled={suggest.isPending} onClick={() => suggest.mutate()} className={`${plain} min-h-11`}>{suggest.isPending ? 'Ella is thinking…' : 'Ella: suggest 3 ideas'}</button>
+        <button type="button" disabled={suggest.isPending} onClick={() => suggest.mutate()} className={`${plain} min-h-11`}>{suggest.isPending ? 'Sky is thinking…' : 'Sky: suggest 3 ideas'}</button>
       </form>
       {error && <p role="alert" className="text-sm text-red-700">{errorMessage(error)}</p>}
       {isPending && <p className="text-slate-500">Loading…</p>}
@@ -159,8 +159,8 @@ function Ideas() {
         <section aria-label="Ideas" className="flex flex-col rounded-[14px] border border-line bg-white">
           {data.map((i) => (
             <div key={i.id} className="flex flex-wrap items-center gap-3 border-b border-[#E3E9F3] px-[18px] py-3.5 last:border-b-0">
-              <span className="min-w-[220px] flex-1 text-[15px] text-slate-900">{i.text}{i.fromElla && <span className="ml-2 rounded-full bg-brand-ice px-2 py-0.5 text-xs font-bold text-brand-blue">Ella's idea</span>}</span>
-              <button type="button" disabled={make.isPending} onClick={() => make.mutate(i.id)} className={primary}>{make.isPending && make.variables === i.id ? 'Ella is writing…' : 'Turn into a post →'}</button>
+              <span className="min-w-[220px] flex-1 text-[15px] text-slate-900">{i.text}{i.fromSky && <span className="ml-2 rounded-full bg-brand-ice px-2 py-0.5 text-xs font-bold text-brand-blue">Sky's idea</span>}</span>
+              <button type="button" disabled={make.isPending} onClick={() => make.mutate(i.id)} className={primary}>{make.isPending && make.variables === i.id ? 'Sky is writing…' : 'Turn into a post →'}</button>
               <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(i.id)} className={plain}>Delete</button>
             </div>
           ))}
@@ -208,7 +208,7 @@ export function SocialPage() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Ella writes · you approve · Buffer posts</span>
+        <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Sky writes · you approve · Buffer posts</span>
         <h1 className="text-3xl font-bold text-brand-navy">Social posts</h1>
         <p className="max-w-[720px] text-base text-slate-600">Nothing is posted until you press Approve.</p>
       </header>

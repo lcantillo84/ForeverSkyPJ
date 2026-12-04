@@ -33,12 +33,17 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
 
             var skipped = new List<string>();
             var wanted = post.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
-            if (wanted.Contains("instagram") && post.PhotoId is null)
+            if (post.PhotoId is { } chosen && await db.SocialPhotos.Where(p => p.Id == chosen).Select(p => p.Consent).FirstOrDefaultAsync(ct) is null)
+                throw new SocialException("Say what's in the photo first: \"Product only\" or \"Client - I have their OK\". Upload it again with one of them.");
+            if (post.PhotoId is null)
             {
-                wanted.Remove("instagram");
-                skipped.Add("Instagram was skipped because it needs a photo.");
+                foreach (var needsPhoto in SocialWriter.PhotoChannels.Where(wanted.Contains))
+                {
+                    wanted.Remove(needsPhoto);
+                    skipped.Add($"{SocialWriter.Names(needsPhoto)} was skipped because it needs a photo.");
+                }
             }
-            if (wanted.Count == 0) throw new SocialException("Add a photo first. Instagram needs one.");
+            if (wanted.Count == 0) throw new SocialException("Add a photo first. Instagram and TikTok need one.");
 
             var channels = await buffer.ChannelsAsync(ct);
             var targets = wanted.Select(service =>
@@ -56,7 +61,7 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
             {
                 try
                 {
-                    var text = channel.Service == "linkedin" ? version.LinkedInText ?? version.Text : version.Text;
+                    var text = version.Text;
                     created.Add((channel.Service, (await buffer.CreateAsync(channel, text, post.DueAt, photo, ct)).Id));
                 }
                 catch (BufferException ex)
@@ -166,7 +171,7 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
         if (local.DayOfWeek == DayOfWeek.Friday && local.Hour >= 6 || local.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
         {
             try { await writer.PlanWeekAsync(SocialWriter.Monday(writer.Today).AddDays(7), TimerUser, ct); }
-            catch (Exception ex) when (ex is SocialException or AssistantUnavailableException) { log.LogWarning("Ella could not plan next week's posts: {Reason}", ex.Message); }
+            catch (Exception ex) when (ex is SocialException or AssistantUnavailableException) { log.LogWarning("Sky could not plan next week's posts: {Reason}", ex.Message); }
         }
         await SyncAsync(ct);
     }

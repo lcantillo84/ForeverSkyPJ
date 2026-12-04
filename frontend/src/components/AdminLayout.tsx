@@ -14,7 +14,7 @@ export function AdminLayout() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="flex w-full shrink-0 flex-col bg-brand-navy text-white md:w-60">
-        <div className="px-4 pt-4 pb-2 font-display text-xl font-bold md:px-6 md:pt-6">Just Cool It</div>
+        <div className="px-4 pt-4 pb-2 font-display text-xl font-bold md:px-6 md:pt-6">Forever Sky</div>
         <Link to="/" className="mx-4 mb-4 hidden rounded-md px-3 py-2 text-sm text-white/80 no-underline hover:bg-white/10 hover:text-white md:block">← View website</Link>
         <nav className="flex flex-row flex-wrap gap-1 px-4 pb-2 md:flex-1 md:flex-col md:pb-0">
           {visibleNav(me.permissions).map((item, n, all) => (

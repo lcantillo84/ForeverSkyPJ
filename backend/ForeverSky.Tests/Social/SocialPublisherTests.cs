@@ -16,7 +16,7 @@ namespace ForeverSky.Tests.Social;
 
 public class SocialPublisherTests
 {
-    private const string Clean = "Coated walls were 18°F cooler in our July pilot. #HeatArmor";
+    private const string Clean = "Silver bracelets are $75 at Forever Sky. #permanentjewelry";
     private static readonly DateTimeOffset Thursday = new(2026, 12, 3, 15, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Friday = new(2026, 12, 4, 15, 0, 0, TimeSpan.Zero);
     private readonly AppDbContext _db = new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
@@ -44,10 +44,10 @@ public class SocialPublisherTests
         }
     }
 
-    private class FakeLibrary(AppDbContext db) : StudioFacts(db)
+    private class FakeLibrary(AppDbContext db) : StudioFacts(db, TimeProvider.System)
     {
         public override Task<IReadOnlyList<StudioFactHit>> SearchAsync(string question, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<StudioFactHit>>([new("public/pilot-results.md", "Coated walls were 18°F cooler than bare walls in the July pilot.")]);
+            Task.FromResult<IReadOnlyList<StudioFactHit>>([new("Prices · Silver tier prices", "Silver: Bracelet $75, Anklet $95, Ring $50, Necklace $130, Hand chain $140.")]);
     }
 
     private (SocialPublisher Publisher, SocialWriter Writer) Make(bool bufferKey = true)
@@ -56,17 +56,18 @@ public class SocialPublisherTests
         var llm = Options.Create(new LlmOptions { ApiKey = "test-key" });
         var ai = new AssistantService(_model, llm, _db, new ServiceCollection().BuildServiceProvider(), clock);
         var writer = new SocialWriter(_db, _model, ai, new FakeLibrary(_db), llm, clock, NullLogger<SocialWriter>.Instance);
-        var buffer = new Buffer(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = bufferKey ? $"key-{Guid.NewGuid()}" : "" }));
+        var buffer = new Buffer(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = bufferKey ? $"key-{Guid.NewGuid()}" : "", PublicBaseUrl = "https://foreversky.test" }));
         return (new SocialPublisher(_db, buffer, writer, llm, clock, NullLogger<SocialPublisher>.Instance), writer);
     }
 
-    private async Task<SocialPost> AddPost(string channels = "linkedin,facebook", SocialPostStatus status = SocialPostStatus.Draft, string text = Clean, DateTimeOffset? due = null, string? bufferIds = null, Guid? photo = null)
+    private async Task<SocialPost> AddPost(string channels = "tiktok,facebook", SocialPostStatus status = SocialPostStatus.Draft, string text = Clean, DateTimeOffset? due = null, string? bufferIds = null, Guid? photo = null)
     {
         var post = new SocialPost
         {
             Id = Guid.NewGuid(), DueAt = due ?? _now.AddDays(1), Channels = channels, Status = status, BufferIds = bufferIds, PhotoId = photo,
             Versions = [new SocialPostVersion { Number = 1, Text = text, CreatedAt = _now }],
         };
+        if (photo is { } photoId) _db.SocialPhotos.Add(new SocialPhoto { Id = photoId, ContentType = "image/jpeg", Consent = PhotoConsent.Product, Bytes = [1] });
         _db.SocialPosts.Add(post);
         await _db.SaveChangesAsync();
         return post;
@@ -75,9 +76,8 @@ public class SocialPublisherTests
     [Fact]
     public async Task Approve_creates_one_buffer_post_per_channel_and_schedules()
     {
-        var post = await AddPost();
         var photo = Guid.NewGuid();
-        post.PhotoId = photo;
+        var post = await AddPost(photo: photo);
         await _db.SaveChangesAsync();
 
         var result = await Make().Publisher.ApproveAsync(post.Id, default);
@@ -87,19 +87,7 @@ public class SocialPublisherTests
         var creates = _api.Queries.Where(q => q.Contains("createPost")).ToList();
         Assert.Equal(2, creates.Count);
         Assert.All(creates, q => Assert.Contains($"/api/social/photos/{photo}", q));
-        Assert.Equal("linkedin=b-ch-li;facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
-    }
-
-    [Fact]
-    public async Task LinkedIn_gets_its_own_text_when_tim_wrote_one()
-    {
-        var post = await AddPost("linkedin");
-        _db.SocialPostVersions.Add(new SocialPostVersion { PostId = post.Id, Number = 2, Text = Clean, LinkedInText = "Longer LinkedIn take: coated walls were 18°F cooler.", CreatedAt = _now });
-        await _db.SaveChangesAsync();
-
-        await Make().Publisher.ApproveAsync(post.Id, default);
-
-        Assert.Contains("Longer LinkedIn take", Assert.Single(_api.Queries, q => q.Contains("createPost")));
+        Assert.Equal("tiktok=b-ch-tt;facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
     }
 
     [Fact]
@@ -117,19 +105,60 @@ public class SocialPublisherTests
     [Fact]
     public async Task Approve_is_blocked_by_a_fix_line()
     {
-        var post = await AddPost(text: "Walls ran 25°F cooler with Heat Armor.");
+        var post = await AddPost(text: "Silver bracelets are $70 and never tarnish.");
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
 
-        Assert.Contains("25°F", ex.Message);
+        Assert.Contains("\"$70\" is not in Studio Facts.", ex.Message);
+        Assert.Contains("\"never tarnish\"", ex.Message);
         Assert.Empty(_api.Queries);
         Assert.Equal(SocialPostStatus.Draft, (await _db.SocialPosts.SingleAsync()).Status);
     }
 
     [Fact]
+    public async Task A_photo_without_a_consent_choice_can_never_be_scheduled()
+    {
+        var photo = Guid.NewGuid();
+        var post = await AddPost("instagram,facebook");
+        _db.SocialPhotos.Add(new SocialPhoto { Id = photo, ContentType = "image/jpeg", Bytes = [1] });
+        post.PhotoId = photo;
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
+
+        Assert.StartsWith("Say what's in the photo first", ex.Message);
+        Assert.Empty(_api.Queries);
+        Assert.Equal(SocialPostStatus.Draft, (await _db.SocialPosts.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_client_photo_with_their_ok_is_scheduled()
+    {
+        var photo = Guid.NewGuid();
+        var post = await AddPost("instagram", photo: photo);
+        (await _db.SocialPhotos.SingleAsync()).Consent = PhotoConsent.ClientOk;
+        await _db.SaveChangesAsync();
+
+        var result = await Make().Publisher.ApproveAsync(post.Id, default);
+
+        Assert.Equal("Scheduled", result!.Post.Status);
+    }
+
+    [Fact]
+    public async Task TikTok_without_a_photo_is_skipped_with_a_reason()
+    {
+        var post = await AddPost("tiktok,facebook");
+
+        var result = await Make().Publisher.ApproveAsync(post.Id, default);
+
+        Assert.Equal("TikTok was skipped because it needs a photo.", Assert.Single(result!.Skipped));
+        Assert.Equal("facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
+    }
+
+    [Fact]
     public async Task Approve_is_blocked_by_a_near_copy_of_a_posted_post()
     {
-        await AddPost(status: SocialPostStatus.Posted, due: _now.AddDays(-7), text: "Coated walls were 18°F cooler in our July pilot. Ask me how. #HeatArmor");
+        await AddPost(status: SocialPostStatus.Posted, due: _now.AddDays(-7), text: "Silver bracelets are $75 at Forever Sky. Book now. #permanentjewelry");
         var post = await AddPost();
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
@@ -141,7 +170,7 @@ public class SocialPublisherTests
     [Fact]
     public async Task Approve_is_blocked_by_a_fill_line()
     {
-        var post = await AddPost(text: "Join us in [check: city] this week. #HeatArmor");
+        var post = await AddPost(text: "Join us at [check: event place] this Saturday. #permanentjewelry");
 
         await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
 
@@ -176,7 +205,7 @@ public class SocialPublisherTests
     {
         await AddPost(due: _now.AddHours(-2));
         await AddPost(status: SocialPostStatus.Rejected, due: _now.AddHours(-2));
-        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(2), bufferIds: "linkedin=b1");
+        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(2), bufferIds: "tiktok=b1");
 
         await Make().Publisher.SyncAsync(default);
 
@@ -186,13 +215,13 @@ public class SocialPublisherTests
     [Fact]
     public async Task A_partial_failure_deletes_what_was_created_and_keeps_the_draft()
     {
-        var post = await AddPost();
+        var post = await AddPost(photo: Guid.NewGuid());
         _api.FailChannel = "ch-fb";
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
 
         Assert.Equal("Facebook: Channel is disconnected. Nothing was scheduled.", ex.Message);
-        Assert.Contains("deletePost(input: { id: \"b-ch-li\" })", Assert.Single(_api.Queries, q => q.Contains("deletePost")));
+        Assert.Contains("deletePost(input: { id: \"b-ch-tt\" })", Assert.Single(_api.Queries, q => q.Contains("deletePost")));
         var saved = await _db.SocialPosts.SingleAsync();
         Assert.Equal(SocialPostStatus.Draft, saved.Status);
         Assert.Null(saved.BufferIds);
@@ -201,7 +230,7 @@ public class SocialPublisherTests
     [Fact]
     public async Task A_disconnected_channel_stops_approval_before_anything_is_created()
     {
-        var post = await AddPost("linkedin,facebook");
+        var post = await AddPost("tiktok,facebook");
         _api.DisconnectedFacebook = true;
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
@@ -213,7 +242,7 @@ public class SocialPublisherTests
     [Fact]
     public async Task Cancel_deletes_every_buffer_post_and_returns_to_draft()
     {
-        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "linkedin=b1;facebook=b2");
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "tiktok=b1;facebook=b2");
 
         var result = await Make().Publisher.CancelAsync(post.Id, default);
 
@@ -227,7 +256,7 @@ public class SocialPublisherTests
     [Fact]
     public async Task Cancel_keeps_the_post_scheduled_when_buffer_refuses()
     {
-        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "linkedin=b1;facebook=b2");
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "tiktok=b1;facebook=b2");
         _api.FailDelete = "b2";
 
         await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.CancelAsync(post.Id, default));
@@ -255,14 +284,14 @@ public class SocialPublisherTests
         var moved = await Make().Publisher.MoveAsync(post.Id, _now.AddDays(2), default);
 
         Assert.Equal((_now.AddDays(2), "Draft"), (moved!.DueAt, moved.Status));
-        Assert.Equal("linkedin,facebook", (await _db.SocialPosts.SingleAsync()).Channels);
+        Assert.Equal("tiktok,facebook", (await _db.SocialPosts.SingleAsync()).Channels);
         Assert.Empty(_api.Queries);
     }
 
     [Fact]
     public async Task Move_a_scheduled_post_edits_each_buffer_post_and_keeps_the_ids()
     {
-        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "linkedin=b1;facebook=b2");
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "tiktok=b1;facebook=b2");
 
         var moved = await Make().Publisher.MoveAsync(post.Id, _now.AddDays(2), default);
 
@@ -272,14 +301,14 @@ public class SocialPublisherTests
         Assert.Contains("id: \"b2\" mode: customScheduled dueAt: \"2026-12-05T15:00:00Z\"", edits[1]);
         Assert.DoesNotContain(_api.Queries, q => q.Contains("createPost") || q.Contains("deletePost"));
         var saved = await _db.SocialPosts.SingleAsync();
-        Assert.Equal((SocialPostStatus.Scheduled, "linkedin=b1;facebook=b2", _now.AddDays(2)), (saved.Status, saved.BufferIds, saved.DueAt));
+        Assert.Equal((SocialPostStatus.Scheduled, "tiktok=b1;facebook=b2", _now.AddDays(2)), (saved.Status, saved.BufferIds, saved.DueAt));
         Assert.Equal("Scheduled", moved!.Status);
     }
 
     [Fact]
     public async Task A_failed_move_puts_the_others_back_and_changes_nothing()
     {
-        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "linkedin=b1;facebook=b2");
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "tiktok=b1;facebook=b2");
         _api.EditsAllowed["b2"] = 0;
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.MoveAsync(post.Id, _now.AddDays(2), default));
@@ -294,13 +323,13 @@ public class SocialPublisherTests
     [Fact]
     public async Task A_post_buffer_wont_put_back_is_named_for_a_fix_by_hand()
     {
-        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "linkedin=b1;facebook=b2");
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "tiktok=b1;facebook=b2");
         _api.EditsAllowed["b1"] = 1;
         _api.EditsAllowed["b2"] = 0;
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.MoveAsync(post.Id, _now.AddDays(2), default));
 
-        Assert.EndsWith("In Buffer, move the LinkedIn post back to Fri Dec 4 10:00 AM by hand.", ex.Message);
+        Assert.EndsWith("In Buffer, move the TikTok post back to Fri Dec 4 10:00 AM by hand.", ex.Message);
         Assert.Equal(post.DueAt, (await _db.SocialPosts.SingleAsync()).DueAt);
     }
 
@@ -313,7 +342,7 @@ public class SocialPublisherTests
     [InlineData(SocialPostStatus.Scheduled, 5, 60 * 48, "It's about to post. Cancel it in Buffer if needed.")]
     public async Task Move_refuses(SocialPostStatus status, int dueInMinutes, int moveToMinutes, string message)
     {
-        var post = await AddPost(status: status, due: _now.AddMinutes(dueInMinutes), bufferIds: "linkedin=b1");
+        var post = await AddPost(status: status, due: _now.AddMinutes(dueInMinutes), bufferIds: "tiktok=b1");
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.MoveAsync(post.Id, _now.AddMinutes(moveToMinutes), default));
 
@@ -334,7 +363,7 @@ public class SocialPublisherTests
         Assert.Single(_model.Requests);
         var posts = await _db.SocialPosts.OrderBy(p => p.DueAt).ToListAsync();
         Assert.Equal(5, posts.Count);
-        Assert.Equal(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero), posts[0].DueAt);
+        Assert.Equal(new DateTimeOffset(2026, 12, 8, 17, 0, 0, TimeSpan.Zero), posts[0].DueAt);
         Assert.Equal(SocialPublisher.TimerUser, (await _db.AiUsage.SingleAsync()).UserId);
     }
 
@@ -351,15 +380,15 @@ public class SocialPublisherTests
     [Fact]
     public async Task The_timer_moves_sent_posts_to_posted_with_their_links()
     {
-        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(-1), bufferIds: "linkedin=b1;facebook=b2");
-        _api.Statuses["b1"] = """{"id":"b1","status":"sent","sentAt":"2026-12-03T14:00:00Z","externalLink":"https://linkedin.com/p/1","error":null}""";
+        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(-1), bufferIds: "tiktok=b1;facebook=b2");
+        _api.Statuses["b1"] = """{"id":"b1","status":"sent","sentAt":"2026-12-03T14:00:00Z","externalLink":"https://tiktok.com/p/1","error":null}""";
         _api.Statuses["b2"] = """{"id":"b2","status":"sent","sentAt":"2026-12-03T14:00:00Z","externalLink":"https://facebook.com/p/2","error":null}""";
 
         await Make().Publisher.TickAsync(default);
 
         var saved = await _db.SocialPosts.SingleAsync();
         Assert.Equal(SocialPostStatus.Posted, saved.Status);
-        Assert.Equal("linkedin=https://linkedin.com/p/1;facebook=https://facebook.com/p/2", saved.Links);
+        Assert.Equal("tiktok=https://tiktok.com/p/1;facebook=https://facebook.com/p/2", saved.Links);
         Assert.Empty(_model.Requests);
     }
 
@@ -367,7 +396,7 @@ public class SocialPublisherTests
     public async Task The_timer_marks_a_buffer_error_as_failed_and_waits_on_pending_posts()
     {
         var failed = await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(-1), bufferIds: "facebook=b2");
-        var pending = await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddMinutes(-5), bufferIds: "linkedin=b3");
+        var pending = await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddMinutes(-5), bufferIds: "tiktok=b3");
         _api.Statuses["b2"] = """{"id":"b2","status":"error","sentAt":null,"externalLink":null,"error":{"message":"Image too small"}}""";
         _api.Statuses["b3"] = """{"id":"b3","status":"sending","sentAt":null,"externalLink":null,"error":null}""";
 
@@ -382,7 +411,7 @@ public class SocialPublisherTests
     public async Task The_timer_does_nothing_without_a_buffer_key()
     {
         _now = Friday;
-        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(-1), bufferIds: "linkedin=b1");
+        await AddPost(status: SocialPostStatus.Scheduled, due: _now.AddHours(-1), bufferIds: "tiktok=b1");
 
         await Make(bufferKey: false).Publisher.TickAsync(default);
 
@@ -429,15 +458,15 @@ public class SocialPublisherTests
         Assert.Null(posted.BestId);
     }
 
-    private const string LiveLinkedIn = """{"id":"6b0c2f7429c771e720a924b2","metrics":[{"type":"reactions","value":0},{"type":"comments","value":0},{"type":"engagementRate","value":0},{"type":"impressions","value":45},{"type":"reach","value":31}]}""";
+    private const string LiveTikTok = """{"id":"6b0c2f7429c771e720a924b2","metrics":[{"type":"reactions","value":0},{"type":"comments","value":0},{"type":"engagementRate","value":0},{"type":"impressions","value":45},{"type":"reach","value":31}]}""";
 
     private static string Metrics(params string[] nodes) => "{\"data\":{\"posts\":{\"edges\":[" + string.Join(",", nodes.Select(n => "{\"node\":" + n + "}")) + "]}}}";
 
     [Fact]
-    public async Task Sync_saves_the_real_linkedin_numbers_and_leaves_missing_ones_empty()
+    public async Task Sync_saves_the_real_tiktok_numbers_and_leaves_missing_ones_empty()
     {
-        var post = await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-4), bufferIds: "linkedin=6b0c2f7429c771e720a924b2");
-        _api.Metrics = Metrics(LiveLinkedIn);
+        var post = await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-4), bufferIds: "tiktok=6b0c2f7429c771e720a924b2");
+        _api.Metrics = Metrics(LiveTikTok);
 
         await Make().Publisher.SyncAsync(default);
 
@@ -452,8 +481,8 @@ public class SocialPublisherTests
     [Fact]
     public async Task Sync_adds_up_the_channels_of_one_post()
     {
-        var post = await AddPost("linkedin,facebook", SocialPostStatus.Posted, due: _now.AddDays(-1), bufferIds: "linkedin=6b0c2f7429c771e720a924b2;facebook=fb1");
-        _api.Metrics = Metrics(LiveLinkedIn, """{"id":"fb1","metrics":[{"type":"reactions","value":3},{"type":"likes","value":2},{"type":"comments","value":1},{"type":"shares","value":2},{"type":"impressions","value":10.4}]}""");
+        var post = await AddPost("tiktok,facebook", SocialPostStatus.Posted, due: _now.AddDays(-1), bufferIds: "tiktok=6b0c2f7429c771e720a924b2;facebook=fb1");
+        _api.Metrics = Metrics(LiveTikTok, """{"id":"fb1","metrics":[{"type":"reactions","value":3},{"type":"likes","value":2},{"type":"comments","value":1},{"type":"shares","value":2},{"type":"impressions","value":10.4}]}""");
 
         await Make().Publisher.SyncAsync(default);
 
@@ -464,9 +493,9 @@ public class SocialPublisherTests
     [Fact]
     public async Task Sync_asks_buffer_for_numbers_once_for_all_posts_and_not_again_for_6_hours()
     {
-        await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-2), bufferIds: "linkedin=a1");
-        await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-9), bufferIds: "linkedin=a2");
-        await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-31), bufferIds: "linkedin=a3");
+        await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-2), bufferIds: "tiktok=a1");
+        await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-9), bufferIds: "tiktok=a2");
+        await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-31), bufferIds: "tiktok=a3");
         var start = _now;
 
         await Make().Publisher.SyncAsync(default);
@@ -477,13 +506,13 @@ public class SocialPublisherTests
         _now = start.AddHours(6);
         await Make().Publisher.SyncAsync(default);
         Assert.Equal(2, _api.Queries.Count(q => q.Contains("posts(")));
-        Assert.Null((await _db.SocialPosts.SingleAsync(p => p.BufferIds == "linkedin=a3")).StatsAt);
+        Assert.Null((await _db.SocialPosts.SingleAsync(p => p.BufferIds == "tiktok=a3")).StatsAt);
     }
 
     [Fact]
     public async Task A_buffer_error_on_numbers_keeps_the_old_numbers_and_tries_again_next_hour()
     {
-        var post = await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-1), bufferIds: "linkedin=a1");
+        var post = await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-1), bufferIds: "tiktok=a1");
         _api.Metrics = """{"errors":[{"message":"Too many requests","extensions":{"code":"RATE_LIMIT_EXCEEDED"}}]}""";
 
         await Make().Publisher.SyncAsync(default);
@@ -496,7 +525,7 @@ public class SocialPublisherTests
     {
         async Task<SocialPost> Add(int days, int reactions, int comments, int impressions)
         {
-            var p = await AddPost("linkedin", SocialPostStatus.Posted, due: _now.AddDays(-days));
+            var p = await AddPost("tiktok", SocialPostStatus.Posted, due: _now.AddDays(-days));
             (p.Reactions, p.Comments, p.Impressions, p.StatsAt) = (reactions, comments, impressions, _now);
             await _db.SaveChangesAsync();
             return p;
@@ -526,8 +555,8 @@ public class SocialPublisherTests
             Queries.Add(q);
             var json = q switch
             {
-                _ when q.Contains("organizations") => """{"data":{"account":{"organizations":[{"id":"org-1","name":"Just Cool It"}]}}}""",
-                _ when q.Contains("channels(") => $$$"""{"data":{"channels":[{{{Channel("ch-li", "linkedin", false)}}},{{{Channel("ch-ig", "instagram", false)}}},{{{Channel("ch-fb", "facebook", DisconnectedFacebook)}}}]}}""",
+                _ when q.Contains("organizations") => """{"data":{"account":{"organizations":[{"id":"org-1","name":"Forever Sky"}]}}}""",
+                _ when q.Contains("channels(") => $$$"""{"data":{"channels":[{{{Channel("ch-tt", "tiktok", false)}}},{{{Channel("ch-ig", "instagram", false)}}},{{{Channel("ch-fb", "facebook", DisconnectedFacebook)}}}]}}""",
                 _ when q.Contains("createPost") => FailChannel is { } fail && q.Contains($"\"{fail}\"")
                     ? """{"data":{"createPost":{"message":"Channel is disconnected"}}}"""
                     : JsonSerializer.Serialize(new { data = new { createPost = new { post = new { id = $"b-{Between(q, "channelId: \"")}", status = "scheduled" } } } }),
@@ -552,7 +581,7 @@ public class SocialPublisherTests
         }
 
         private static string Channel(string id, string service, bool disconnected) =>
-            $$"""{"id":"{{id}}","name":"foreversky","displayName":"Just Cool It","service":"{{service}}","avatar":"","isDisconnected":{{(disconnected ? "true" : "false")}},"isQueuePaused":false}""";
+            $$"""{"id":"{{id}}","name":"foreversky","displayName":"Forever Sky","service":"{{service}}","avatar":"","isDisconnected":{{(disconnected ? "true" : "false")}},"isQueuePaused":false}""";
 
         private static string Between(string q, string start)
         {

@@ -28,7 +28,7 @@ public class SocialControllerTests
 
     private async Task<SocialPost> AddPost(SocialPostStatus status = SocialPostStatus.Draft)
     {
-        var post = new SocialPost { Id = Guid.NewGuid(), Channels = "linkedin", Status = status };
+        var post = new SocialPost { Id = Guid.NewGuid(), Channels = "tiktok", Status = status };
         _db.SocialPosts.Add(post);
         await _db.SaveChangesAsync();
         return post;
@@ -49,15 +49,15 @@ public class SocialControllerTests
     {
         var now = DateTimeOffset.UtcNow;
         _db.SocialPosts.AddRange(
-            new SocialPost { Id = Guid.NewGuid(), Channels = "linkedin,facebook", Status = SocialPostStatus.Scheduled, DueAt = now.AddDays(1), BufferIds = "linkedin=b1;facebook=b2" },
+            new SocialPost { Id = Guid.NewGuid(), Channels = "tiktok,facebook", Status = SocialPostStatus.Scheduled, DueAt = now.AddDays(1), BufferIds = "tiktok=b1;facebook=b2" },
             new SocialPost { Id = Guid.NewGuid(), Channels = "instagram,facebook", Status = SocialPostStatus.Scheduled, DueAt = now.AddDays(2), BufferIds = "facebook=b3" },
-            new SocialPost { Id = Guid.NewGuid(), Channels = "linkedin", Status = SocialPostStatus.Scheduled, DueAt = now.AddHours(-1), BufferIds = "linkedin=b4" },
-            new SocialPost { Id = Guid.NewGuid(), Channels = "linkedin", Status = SocialPostStatus.Draft, DueAt = now.AddDays(1) });
+            new SocialPost { Id = Guid.NewGuid(), Channels = "tiktok", Status = SocialPostStatus.Scheduled, DueAt = now.AddHours(-1), BufferIds = "tiktok=b4" },
+            new SocialPost { Id = Guid.NewGuid(), Channels = "tiktok", Status = SocialPostStatus.Draft, DueAt = now.AddDays(1) });
         await _db.SaveChangesAsync();
 
         var body = Assert.IsType<SocialChannelsResponse>(Assert.IsType<OkObjectResult>(await Controller().Channels(default)).Value);
 
-        Assert.Equal(new Dictionary<string, int> { ["linkedin"] = 1, ["instagram"] = 0, ["facebook"] = 2 }, body.Waiting);
+        Assert.Equal(new Dictionary<string, int> { ["tiktok"] = 1, ["instagram"] = 0, ["facebook"] = 2 }, body.Waiting);
     }
 
     [Fact]
@@ -65,21 +65,51 @@ public class SocialControllerTests
     {
         var post = await AddPost();
 
-        Assert.IsType<OkObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), default));
+        Assert.IsType<OkObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), "Product", default));
 
         var photo = await _db.SocialPhotos.SingleAsync();
         Assert.Equal("image/jpeg", photo.ContentType);
+        Assert.Equal(PhotoConsent.Product, photo.Consent);
         Assert.Equal(photo.Id, (await _db.SocialPosts.SingleAsync()).PhotoId);
         Assert.Single(_db.AuditLog);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Maybe")]
+    [InlineData("product")]
+    [InlineData("7")]
+    [InlineData("1")]
+    public async Task Upload_refuses_a_photo_without_a_consent_choice(string? consent)
+    {
+        var post = await AddPost();
+
+        var result = Assert.IsType<BadRequestObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), consent, default));
+
+        Assert.Contains("consent", Assert.IsType<ValidationProblemDetails>(result.Value).Errors.Keys);
+        Assert.Empty(_db.SocialPhotos);
+        Assert.Null((await _db.SocialPosts.SingleAsync()).PhotoId);
+    }
+
+    [Fact]
+    public async Task Upload_keeps_the_client_ok_choice()
+    {
+        var post = await AddPost();
+
+        Assert.IsType<OkObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), "ClientOk", default));
+
+        Assert.Equal(PhotoConsent.ClientOk, (await _db.SocialPhotos.SingleAsync()).Consent);
+        Assert.Contains("ClientOk", (await _db.AuditLog.SingleAsync()).Target);
     }
 
     [Fact]
     public async Task A_new_photo_replaces_the_old_one()
     {
         var post = await AddPost();
-        await Controller().UploadPhoto(post.Id, File(Jpeg), default);
+        await Controller().UploadPhoto(post.Id, File(Jpeg), "Product", default);
 
-        await Controller().UploadPhoto(post.Id, File([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0], "image/png"), default);
+        await Controller().UploadPhoto(post.Id, File([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0], "image/png"), "Product", default);
 
         Assert.Equal("image/png", (await _db.SocialPhotos.SingleAsync()).ContentType);
     }
@@ -100,7 +130,7 @@ public class SocialControllerTests
             _ => File([]),
         };
 
-        Assert.IsType<BadRequestObjectResult>(await Controller().UploadPhoto(post.Id, file, default));
+        Assert.IsType<BadRequestObjectResult>(await Controller().UploadPhoto(post.Id, file, "Product", default));
         Assert.Empty(_db.SocialPhotos);
     }
 
@@ -109,13 +139,13 @@ public class SocialControllerTests
     {
         var post = await AddPost(SocialPostStatus.Scheduled);
 
-        Assert.IsType<BadRequestObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), default));
+        Assert.IsType<BadRequestObjectResult>(await Controller().UploadPhoto(post.Id, File(Jpeg), "Product", default));
     }
 
     [Fact]
     public async Task Upload_to_an_unknown_post_is_not_found()
     {
-        Assert.IsType<NotFoundResult>(await Controller().UploadPhoto(Guid.NewGuid(), File(Jpeg), default));
+        Assert.IsType<NotFoundResult>(await Controller().UploadPhoto(Guid.NewGuid(), File(Jpeg), "Product", default));
     }
 
     [Fact]

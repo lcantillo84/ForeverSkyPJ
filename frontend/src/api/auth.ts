@@ -9,6 +9,7 @@ export type Permission =
   | 'Orders.Manage'
   | 'Users.Manage'
   | 'AI.Use'
+  | 'Studio.Edit'
 
 export interface Me {
   email: string

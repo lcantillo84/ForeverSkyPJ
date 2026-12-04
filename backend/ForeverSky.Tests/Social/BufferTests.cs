@@ -10,13 +10,15 @@ namespace ForeverSky.Tests.Social;
 public class BufferTests
 {
     private readonly FakeBuffer _api = new();
-    private static readonly BufferChannel LinkedIn = new("ch-li", "foreversky", "Just Cool It", "linkedin", "", false, false);
-    private static readonly BufferChannel Instagram = new("ch-ig", "foreversky", "Just Cool It", "instagram", "", false, false);
-    private static readonly BufferChannel Facebook = new("ch-fb", "foreversky", "Just Cool It", "facebook", "", false, false);
+    private static readonly BufferChannel TikTok = new("ch-tt", "foreversky", "Forever Sky", "tiktok", "", false, false);
+    private static readonly BufferChannel Instagram = new("ch-ig", "foreversky", "Forever Sky", "instagram", "", false, false);
+    private static readonly BufferChannel Facebook = new("ch-fb", "foreversky", "Forever Sky", "facebook", "", false, false);
+
+    private const string Site = "https://foreversky.test";
 
     public BufferTests() => Buffer.RetryDelays = [TimeSpan.Zero, TimeSpan.Zero];
 
-    private Buffer NewBuffer(string key = "") => new(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = key.Length > 0 ? key : $"key-{Guid.NewGuid()}" }));
+    private Buffer NewBuffer(string key = "") => new(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = key.Length > 0 ? key : $"key-{Guid.NewGuid()}", PublicBaseUrl = Site }));
 
     [Fact]
     public async Task Create_sends_a_bearer_key_custom_schedule_utc_time_and_no_assets_without_a_photo()
@@ -24,7 +26,7 @@ public class BufferTests
         _api.Reply = """{"data":{"createPost":{"post":{"id":"p1","status":"scheduled","dueAt":"2026-12-02T14:00:00Z"}}}}""";
         var due = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.FromHours(-5));
 
-        var post = await NewBuffer("secret-key").CreateAsync(LinkedIn, "Cooler roofs \"today\"\nline two ☀️", due, null, default);
+        var post = await NewBuffer("secret-key").CreateAsync(Facebook, "New chains \"today\"\nline two ☀️", due, null, default);
 
         var call = _api.Calls.Single();
         Assert.Equal("https://api.buffer.com/", call.Url);
@@ -32,10 +34,9 @@ public class BufferTests
         Assert.Contains("mode: customScheduled", call.Query);
         Assert.Contains("schedulingType: automatic", call.Query);
         Assert.Contains("dueAt: \"2026-12-02T14:00:00Z\"", call.Query);
-        Assert.Contains("channelId: \"ch-li\"", call.Query);
+        Assert.Contains("channelId: \"ch-fb\"", call.Query);
         Assert.Contains("assets: []", call.Query);
-        Assert.Contains("text: \"Cooler roofs \\\"today\\\"\\nline two ☀️\"", call.Query);
-        Assert.DoesNotContain("metadata", call.Query);
+        Assert.Contains("text: \"New chains \\\"today\\\"\\nline two ☀️\"", call.Query);
         Assert.Equal("p1", post.Id);
     }
 
@@ -44,10 +45,10 @@ public class BufferTests
     {
         _api.Reply = """{"data":{"createPost":{"post":{"id":"p2","status":"scheduled","dueAt":"2026-12-02T14:00:00Z"}}}}""";
 
-        await NewBuffer().CreateAsync(Instagram, "Hi", DateTimeOffset.UtcNow, "https://coollast.com/api/social/photos/abc", default);
+        await NewBuffer().CreateAsync(Instagram, "Hi", DateTimeOffset.UtcNow, "https://foreversky.test/api/social/photos/abc", default);
 
         var query = _api.Calls.Single().Query;
-        Assert.Contains("assets: [{ image: { url: \"https://coollast.com/api/social/photos/abc\" } }]", query);
+        Assert.Contains("assets: [{ image: { url: \"https://foreversky.test/api/social/photos/abc\" } }]", query);
         Assert.Contains("metadata: { instagram: { type: post, shouldShareToFeed: true } }", query);
     }
 
@@ -61,12 +62,16 @@ public class BufferTests
         Assert.Contains("metadata: { facebook: { type: post } }", _api.Calls.Single().Query);
     }
 
-    [Fact]
-    public async Task Instagram_without_a_photo_is_refused_before_calling_Buffer()
+    [Theory]
+    [InlineData("instagram", "Instagram needs a photo.")]
+    [InlineData("tiktok", "TikTok needs a photo.")]
+    public async Task Instagram_and_tiktok_without_a_photo_are_refused_before_calling_Buffer(string service, string message)
     {
-        var ex = await Assert.ThrowsAsync<BufferException>(() => NewBuffer().CreateAsync(Instagram, "Hi", DateTimeOffset.UtcNow, null, default));
+        var channel = service == "tiktok" ? TikTok : Instagram;
 
-        Assert.Contains("photo", ex.Message);
+        var ex = await Assert.ThrowsAsync<BufferException>(() => NewBuffer().CreateAsync(channel, "Hi", DateTimeOffset.UtcNow, null, default));
+
+        Assert.Equal(message, ex.Message);
         Assert.Empty(_api.Calls);
     }
 
@@ -75,7 +80,7 @@ public class BufferTests
     {
         _api.Reply = """{"data":{"createPost":{"message":"Channel is disconnected"}}}""";
 
-        var ex = await Assert.ThrowsAsync<BufferException>(() => NewBuffer().CreateAsync(LinkedIn, "Hi", DateTimeOffset.UtcNow, null, default));
+        var ex = await Assert.ThrowsAsync<BufferException>(() => NewBuffer().CreateAsync(Facebook, "Hi", DateTimeOffset.UtcNow, null, default));
 
         Assert.Equal("Channel is disconnected", ex.Message);
     }
@@ -144,7 +149,9 @@ public class BufferTests
     {
         var id = Guid.NewGuid();
 
-        Assert.Equal($"https://coollast.com/api/social/photos/{id}", NewBuffer().PhotoUrl(id));
+        Assert.Equal($"https://foreversky.test/api/social/photos/{id}", NewBuffer().PhotoUrl(id));
+        var noSite = new Buffer(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = "k" }));
+        Assert.StartsWith("Photo posts work once the site is live", Assert.Throws<BufferException>(() => noSite.PhotoUrl(id)).Message);
     }
 
     private sealed class FakeBuffer : HttpMessageHandler
@@ -159,8 +166,8 @@ public class BufferTests
             var query = body.RootElement.GetProperty("query").GetString()!;
             Calls.Add(new(request.RequestUri!.ToString(), request.Headers.Authorization!.ToString(), query));
             var json = Reply ?? (query.Contains("organizations")
-                ? """{"data":{"account":{"organizations":[{"id":"org-1","name":"Just Cool It"}]}}}"""
-                : """{"data":{"channels":[{"id":"ch-li","name":"foreversky","displayName":"Just Cool It","service":"linkedin","avatar":"","isDisconnected":false,"isQueuePaused":false},{"id":"ch-ig","name":"foreversky","displayName":"Just Cool It","service":"instagram","avatar":"","isDisconnected":true,"isQueuePaused":false}]}}""");
+                ? """{"data":{"account":{"organizations":[{"id":"org-1","name":"Forever Sky"}]}}}"""
+                : """{"data":{"channels":[{"id":"ch-tt","name":"foreversky","displayName":"Forever Sky","service":"tiktok","avatar":"","isDisconnected":false,"isQueuePaused":false},{"id":"ch-ig","name":"foreversky","displayName":"Forever Sky","service":"instagram","avatar":"","isDisconnected":true,"isQueuePaused":false}]}}""");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
     }

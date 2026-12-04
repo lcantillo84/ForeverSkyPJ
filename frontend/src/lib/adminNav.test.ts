@@ -13,9 +13,13 @@ describe('visibleNav', () => {
   })
 
   it('shows the work pages and the settings to an owner', () => {
-    const owner = visibleNav(['Pilots.View', 'Orders.View', 'Finance.View', 'Users.Manage', 'AI.Use'])
-    expect(labels(owner)).toEqual(['Ella', 'Social posts', 'Users'])
+    const owner = visibleNav(['Pilots.View', 'Orders.View', 'Finance.View', 'Users.Manage', 'AI.Use', 'Studio.Edit'])
+    expect(labels(owner)).toEqual(['Sky', 'Social posts', 'Studio Facts', 'Users'])
     expect(owner.filter((i) => i.group === 'Settings').map((i) => i.label)).toEqual(['Users'])
+  })
+
+  it('lets an admin edit Studio Facts without the AI pages', () => {
+    expect(labels(visibleNav(['Studio.Edit']))).toEqual(['Studio Facts'])
   })
 
   it('shows nothing with no permissions', () => {

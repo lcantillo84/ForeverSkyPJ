@@ -1,11 +1,14 @@
-import type { SocialPost, SocialStats, SocialStatus } from '../api/social'
+import type { PhotoConsent, SocialPost, SocialStats, SocialStatus } from '../api/social'
 
 const zone = 'America/New_York'
 const day = 86_400_000
 
-export const channelNames: Record<string, string> = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook' }
-export const quickAsks = ['Shorter', 'Friendlier', 'Less salesy', 'Add a question', 'Stronger first line']
-export const textLimits = { text: 2200, linkedIn: 3000 }
+export const channelNames: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }
+export const allChannels = ['instagram', 'tiktok', 'facebook']
+export const photoChannels = ['instagram', 'tiktok']
+export const consentLabels: Record<PhotoConsent, string> = { Product: 'Product only', ClientOk: 'Client - I have their OK' }
+export const quickAsks = ['Shorter', 'Friendlier', 'Less salesy', 'Add a question', 'Stronger first line', 'Add an aftercare tip']
+export const textLimits = { text: 2200 }
 export const rejectReasons = ['Too salesy', 'Wrong topic', 'Not accurate', 'Too long', 'Boring']
 
 export const statusLabel = (status: SocialStatus) =>
@@ -80,8 +83,8 @@ export function stepIndex(status: SocialStatus) {
 type VersionInfo = { number: number; byOwner: boolean; instruction: string | null }
 const isUndo = (v: VersionInfo) => v.instruction?.startsWith('Back to version') ?? false
 
-export const askedElla = (v: VersionInfo) => Boolean(v.instruction) && !v.byOwner && !isUndo(v)
-export const versionBy = (v: VersionInfo) => (v.byOwner || isUndo(v) ? 'You' : 'Ella')
+export const askedSky = (v: VersionInfo) => Boolean(v.instruction) && !v.byOwner && !isUndo(v)
+export const versionBy = (v: VersionInfo) => (v.byOwner || isUndo(v) ? 'You' : 'Sky')
 
 export function versionLine(v: VersionInfo) {
   if (isUndo(v)) return `You went ${v.instruction?.toLowerCase()}. This is now version ${v.number}.`
@@ -90,14 +93,14 @@ export function versionLine(v: VersionInfo) {
 }
 
 export const slots = [
-  { label: 'Morning', hour: 10, best: 'LinkedIn' },
-  { label: 'Midday', hour: 12, best: 'Facebook and Instagram' },
-  { label: 'Afternoon', hour: 16, best: 'LinkedIn' },
+  { label: 'Morning', hour: 10, best: 'Instagram and Facebook on Saturday' },
+  { label: 'Midday', hour: 12, best: 'Instagram and Facebook' },
+  { label: 'Evening', hour: 19, best: 'TikTok' },
 ]
 
 export function slotOf(iso: string) {
   const hour = Number(etParts(iso).time.slice(0, 2))
-  return hour < 11 ? 0 : hour < 14 ? 1 : 2
+  return hour < 11 ? 0 : hour < 16 ? 1 : 2
 }
 
 export const slotIso = (dayIso: string, slot: number) => etToIso(dayIso, `${String(slots[slot].hour).padStart(2, '0')}:00`)
@@ -109,10 +112,20 @@ export const weekDays = (week: string) => Array.from({ length: 7 }, (_, i) => ne
 export type Aim = { channel: string; aim: string; best: string; min: number; max: number }
 
 export const aims: Aim[] = [
-  { channel: 'linkedin', aim: '2 posts a week (studies: 2–5)', best: 'Tue–Thu, 10 am or 4 pm (we test both)', min: 2, max: 5 },
-  { channel: 'facebook', aim: '3 posts a week (studies: 2–5)', best: 'Tue–Thu, around noon', min: 3, max: 5 },
-  { channel: 'instagram', aim: '3 posts a week, each with a photo (studies: 3–5)', best: 'Tue–Thu, 11 am–6 pm · skip Fridays', min: 3, max: 5 },
+  { channel: 'instagram', aim: '3 posts a week, each with a photo', best: 'Tue and Thu around noon, Sat morning', min: 3, max: 5 },
+  { channel: 'tiktok', aim: '2 posts a week, each with a photo', best: 'Wed and Fri evening', min: 2, max: 4 },
+  { channel: 'facebook', aim: '3 posts a week', best: 'Same time as Instagram', min: 3, max: 5 },
 ]
+
+export const wordCount = (text: string) => text.replace(/#\w+/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+
+export function lengthNote(channels: string[], text: string) {
+  const words = wordCount(text)
+  const lines = text.split('\n').filter((l) => l.trim() && !/^(#\w+\s*)+$/.test(l.trim())).length
+  if (channels.includes('tiktok') && (words >= 60 || lines > 4)) return `${words} words. TikTok works best as a short hook plus 1–3 lines.`
+  if (channels.some((c) => c === 'instagram' || c === 'facebook') && !channels.includes('tiktok') && (words < 40 || words > 110)) return `${words} words. Aim for 40–110 on Instagram and Facebook.`
+  return ''
+}
 
 export function guideStatus(planned: number, aim: Aim, waiting: number) {
   if (waiting >= 8) return { text: 'Buffer almost full', tone: 'warn' as const }

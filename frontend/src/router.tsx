@@ -2,9 +2,10 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AdminLayout } from './components/AdminLayout'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/admin/AccountPage'
-import { EllaPage } from './pages/admin/EllaPage'
+import { SkyPage } from './pages/admin/SkyPage'
 import { SocialPage } from './pages/admin/SocialPage'
 import { SocialPostPage } from './pages/admin/SocialPostPage'
+import { StudioFactsPage } from './pages/admin/StudioFactsPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { LoginPage } from './pages/LoginPage'
 import { SetPasswordPage } from './pages/SetPasswordPage'
@@ -24,7 +25,8 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/admin/social" replace /> },
       { path: 'account', element: <AccountPage /> },
       { path: 'users', element: <RequireAuth permission="Users.Manage"><UsersPage /></RequireAuth> },
-      { path: 'ella', element: <RequireAuth permission="AI.Use"><EllaPage /></RequireAuth> },
+      { path: 'sky', element: <RequireAuth permission="AI.Use"><SkyPage /></RequireAuth> },
+      { path: 'studio-facts', element: <RequireAuth permission="Studio.Edit"><StudioFactsPage /></RequireAuth> },
       { path: 'social', element: <RequireAuth permission="AI.Use"><SocialPage /></RequireAuth> },
       { path: 'social/posts/:id', element: <RequireAuth permission="AI.Use"><SocialPostPage /></RequireAuth> },
     ],

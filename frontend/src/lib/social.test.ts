@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPost } from '../api/social'
-import { aims, askedElla, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
+import { aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
 
 const post = (status: SocialPost['status']) => ({ status }) as SocialPost
 
 describe('social helpers', () => {
-  it('shows the real LinkedIn numbers and a dash for what LinkedIn does not report', () => {
+  it('shows the real numbers and a dash for what a channel does not report', () => {
     expect(statsParts({ reactions: 0, comments: 0, shares: null, impressions: 45, reach: 31, at: '2026-12-03T15:00:00Z' })).toEqual([
       { label: 'Likes', value: '0' }, { label: 'Comments', value: '0' }, { label: 'Shares', value: '–' }, { label: 'Times seen', value: '45' }, { label: 'People reached', value: '31' },
     ])
@@ -29,7 +29,8 @@ describe('social helpers', () => {
 
   it('names statuses and channels plainly', () => {
     expect(statusLabel('Draft')).toBe('Needs your OK')
-    expect(channelLabel(['linkedin', 'instagram'])).toBe('LinkedIn · Instagram')
+    expect(channelLabel(['tiktok', 'instagram'])).toBe('TikTok · Instagram')
+    expect(allChannels).toEqual(['instagram', 'tiktok', 'facebook'])
   })
 
   it('counts only drafts as needing an OK', () => {
@@ -37,11 +38,11 @@ describe('social helpers', () => {
   })
 
   it('reads saved links and drops unsafe ones', () => {
-    expect(parseLinks('linkedin=https://x.test/a;facebook=javascript:alert(1)')).toEqual([{ service: 'linkedin', url: 'https://x.test/a' }])
+    expect(parseLinks('tiktok=https://x.test/a;facebook=javascript:alert(1)')).toEqual([{ service: 'tiktok', url: 'https://x.test/a' }])
     expect(parseLinks(null)).toEqual([])
   })
 
-  it('turns Tim local day and time into UTC and back, in and out of daylight time', () => {
+  it("turns the studio's Eastern day and time into UTC and back, in and out of daylight time", () => {
     expect(etToIso('2026-12-02', '12:00')).toBe('2026-12-02T17:00:00.000Z')
     expect(etToIso('2026-07-01', '09:30')).toBe('2026-07-01T13:30:00.000Z')
     expect(etParts('2026-12-02T17:00:00Z')).toEqual({ date: '2026-12-02', time: '12:00' })
@@ -66,27 +67,28 @@ describe('social helpers', () => {
     expect(versionLine({ number: 5, byOwner: true, instruction: 'Back to version 3' })).toBe('You went back to version 3. This is now version 5.')
   })
 
-  it('shows an undo of an Ella version once, as yours, not as a message to Ella', () => {
+  it('shows an undo of a Sky version once, as yours, not as a message to Sky', () => {
     const undo = { number: 3, byOwner: false, instruction: 'Back to version 1' }
-    expect(askedElla(undo)).toBe(false)
+    expect(askedSky(undo)).toBe(false)
     expect(versionBy(undo)).toBe('You')
-    expect(askedElla({ number: 2, byOwner: false, instruction: 'Shorter' })).toBe(true)
-    expect(versionBy({ number: 2, byOwner: false, instruction: 'Shorter' })).toBe('Ella')
+    expect(askedSky({ number: 2, byOwner: false, instruction: 'Shorter' })).toBe(true)
+    expect(versionBy({ number: 2, byOwner: false, instruction: 'Shorter' })).toBe('Sky')
   })
 
-  it('puts a post in the morning, midday or afternoon row by Tim local hour', () => {
+  it('puts a post in the morning, midday or evening row by Eastern hour', () => {
     expect(slotOf('2026-12-01T15:00:00Z')).toBe(0)
     expect(slotOf('2026-12-01T15:59:00Z')).toBe(0)
     expect(slotOf('2026-12-01T16:00:00Z')).toBe(1)
-    expect(slotOf('2026-12-01T18:59:00Z')).toBe(1)
-    expect(slotOf('2026-12-01T19:00:00Z')).toBe(2)
+    expect(slotOf('2026-12-01T20:59:00Z')).toBe(1)
+    expect(slotOf('2026-12-01T21:00:00Z')).toBe(2)
+    expect(slotOf('2026-12-03T00:00:00Z')).toBe(2)
     expect(slotOf('2026-07-01T14:30:00Z')).toBe(0)
   })
 
   it('turns a day and row into the Eastern posting time', () => {
     expect(slotIso('2026-12-01', 0)).toBe('2026-12-01T15:00:00.000Z')
     expect(slotIso('2026-12-02', 1)).toBe('2026-12-02T17:00:00.000Z')
-    expect(slotIso('2026-07-01', 2)).toBe('2026-07-01T20:00:00.000Z')
+    expect(slotIso('2026-07-01', 2)).toBe('2026-07-01T23:00:00.000Z')
   })
 
   it('closes spots that are past or less than 10 minutes away', () => {
@@ -102,11 +104,32 @@ describe('social helpers', () => {
     expect(weekDays('2026-12-03')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'])
   })
 
-  it('tells Tim whether a channel is on track', () => {
-    const [linkedIn] = aims
-    expect(guideStatus(0, linkedIn, 0)).toEqual({ text: 'Add 2 more', tone: 'low' })
-    expect(guideStatus(2, linkedIn, 2)).toEqual({ text: 'On track', tone: 'ok' })
-    expect(guideStatus(6, linkedIn, 2)).toEqual({ text: 'More than needed', tone: 'low' })
-    expect(guideStatus(3, linkedIn, 8)).toEqual({ text: 'Buffer almost full', tone: 'warn' })
+  it('tells the owner whether a channel is on track', () => {
+    const [instagram] = aims
+    expect(aims.map((a) => a.channel)).toEqual(['instagram', 'tiktok', 'facebook'])
+    expect(guideStatus(0, instagram, 0)).toEqual({ text: 'Add 3 more', tone: 'low' })
+    expect(guideStatus(3, instagram, 2)).toEqual({ text: 'On track', tone: 'ok' })
+    expect(guideStatus(6, instagram, 2)).toEqual({ text: 'More than needed', tone: 'low' })
+    expect(guideStatus(3, instagram, 8)).toEqual({ text: 'Buffer almost full', tone: 'warn' })
+  })
+
+  it('counts words without hashtags or emoji', () => {
+    expect(wordCount('New chain day! ✨ Come see it.\n\n#permanentjewelry #delraybeach')).toBe(6)
+  })
+
+  it('nudges Instagram and Facebook toward 40 to 110 words', () => {
+    const words = (n: number) => Array.from({ length: n }, () => 'chain').join(' ')
+    expect(lengthNote(['instagram', 'facebook'], words(20))).toBe('20 words. Aim for 40–110 on Instagram and Facebook.')
+    expect(lengthNote(['instagram', 'facebook'], words(60))).toBe('')
+    expect(lengthNote(['facebook'], words(130))).toBe('130 words. Aim for 40–110 on Instagram and Facebook.')
+  })
+
+  it('nudges TikTok toward a hook plus 1 to 3 lines', () => {
+    expect(lengthNote(['tiktok'], 'Your wrist, but forever.\nPick a chain.\nWe weld it on.\n\n#permanentjewelry #delraybeach')).toBe('')
+    expect(lengthNote(['tiktok'], 'Hook\none\ntwo\nthree\nfour')).toBe('5 words. TikTok works best as a short hook plus 1–3 lines.')
+  })
+
+  it('offers exactly the two photo choices', () => {
+    expect(Object.values(consentLabels)).toEqual(['Product only', 'Client - I have their OK'])
   })
 })

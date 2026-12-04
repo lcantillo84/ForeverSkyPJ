@@ -14,6 +14,7 @@ public static class Permissions
     public const string OrdersManage = "Orders.Manage";
     public const string UsersManage = "Users.Manage";
     public const string AiUse = "AI.Use";
+    public const string StudioEdit = "Studio.Edit";
 
     public static readonly IReadOnlyDictionary<string, string[]> RolesByPermission = new Dictionary<string, string[]>
     {
@@ -25,6 +26,7 @@ public static class Permissions
         [OrdersManage] = [Roles.Owner, Roles.Admin],
         [UsersManage] = [Roles.Owner],
         [AiUse] = [Roles.Owner],
+        [StudioEdit] = [Roles.Owner, Roles.Admin],
     };
 
     public static IReadOnlyList<string> All => [.. RolesByPermission.Keys];

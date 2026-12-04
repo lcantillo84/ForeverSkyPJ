@@ -203,6 +203,7 @@ public class AssistantServiceTests
     }
 
     [Fact]
-    public void Ella_names_the_product_Heat_Armor() =>
-        Assert.True(AssistantService.Prompt.Contains("sells Heat Armor") && !AssistantService.Prompt.Contains("sells CoolCote"));
+    public void Sky_works_for_forever_sky_and_never_mentions_the_old_business() =>
+        Assert.True(AssistantService.Prompt.Contains("You are Sky") && AssistantService.Prompt.Contains("Forever Sky")
+            && !AssistantService.Prompt.Contains("Heat Armor") && !AssistantService.Prompt.Contains("Ella") && !AssistantService.Prompt.Contains("Tim"));
 }

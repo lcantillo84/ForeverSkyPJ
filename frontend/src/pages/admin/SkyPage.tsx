@@ -48,7 +48,7 @@ function Chart({ chart }: { chart: ChartSpec }) {
 
 type Turn = { question: string; reply?: AskResponse; error?: string }
 
-export function EllaPage() {
+export function SkyPage() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [question, setQuestion] = useState('')
   const [deep, setDeep] = useState(false)
@@ -77,15 +77,15 @@ export function EllaPage() {
     <div className="flex max-w-4xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Tim's assistant · ask about any project or pilot</span>
-          <h1 className="text-3xl text-brand-navy">Ella</h1>
+          <span className="text-xs font-semibold tracking-wider text-brand-blue uppercase">Your studio assistant · ask about the app</span>
+          <h1 className="text-3xl text-brand-navy">Sky</h1>
         </div>
         <span className="text-[13px] text-slate-500">
           Reads only what your role allows{usage.data && ` · $${usage.data.spentUsd.toFixed(2)} of $${usage.data.capUsd.toFixed(2)} used this month`}
         </span>
       </header>
 
-      {turns.length === 0 && <p className="text-slate-600">Try: "How did the Titan pilot go? Give me 3 lines I can send to an investor."</p>}
+      {turns.length === 0 && <p className="text-slate-600">Try: "Who can sign in to the app?"</p>}
 
       {turns.map((t, i) => (
         <div key={i} className="flex flex-col gap-3">
@@ -119,8 +119,8 @@ export function EllaPage() {
       ))}
 
       <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-white p-2 pl-4">
-        <label htmlFor="ask" className="sr-only">Your question for Ella</label>
-        <input id="ask" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about projects, pilots and more…" className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" />
+        <label htmlFor="ask" className="sr-only">Your question for Sky</label>
+        <input id="ask" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask Sky…" className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" />
         <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />Think harder</label>
         <button type="submit" disabled={send.isPending || !question.trim()} className="min-h-11 rounded-lg bg-brand-blue px-5 font-semibold text-white disabled:opacity-60">Ask</button>
       </form>

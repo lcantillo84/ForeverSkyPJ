@@ -42,7 +42,6 @@ public class SocialPostVersionConfiguration : IEntityTypeConfiguration<SocialPos
         b.HasKey(v => v.Id);
         b.HasIndex(v => new { v.PostId, v.Number }).IsUnique();
         b.Property(v => v.Text).HasMaxLength(2200);
-        b.Property(v => v.LinkedInText).HasMaxLength(3000);
         b.Property(v => v.Instruction).HasMaxLength(300);
     }
 }
@@ -54,5 +53,6 @@ public class SocialPhotoConfiguration : IEntityTypeConfiguration<SocialPhoto>
         b.ToTable("social_photos");
         b.HasKey(p => p.Id);
         b.Property(p => p.ContentType).HasMaxLength(50);
+        b.Property(p => p.Consent).HasConversion<string>().HasMaxLength(20);
     }
 }

@@ -6,8 +6,8 @@ import { errorMessage } from '../../lib/http'
 import { aims, channelNames, dueLabel, etParts, guideStatus, slotIso, slotOf, slotOpen, slots, todayIso, weekDays } from '../../lib/social'
 
 const button = 'min-h-11 rounded-[10px] px-4 text-[15px] font-semibold disabled:opacity-60'
-const short: Record<string, string> = { linkedin: 'in', instagram: 'IG', facebook: 'f' }
-const chColor: Record<string, string> = { linkedin: 'bg-brand-ice text-brand-blue', instagram: 'bg-[#fdeaf3] text-[#9d174d]', facebook: 'bg-[#e7f0fe] text-[#1d4ed8]' }
+const short: Record<string, string> = { instagram: 'IG', tiktok: 'TT', facebook: 'f' }
+const chColor: Record<string, string> = { instagram: 'bg-[#fdeaf3] text-[#9d174d]', tiktok: 'bg-slate-900 text-white', facebook: 'bg-[#e7f0fe] text-[#1d4ed8]' }
 const tone = { ok: 'bg-[#e3f4ea] text-[#0f5132]', low: 'bg-[#fff4d6] text-[#5c3b00]', warn: 'bg-[#fff1e6] text-[#7c2d12]' }
 const look: Record<SocialPost['status'], { label: string; chip: string; tag: string }> = {
   Draft: { label: 'Needs your OK', chip: 'bg-[#fff4d6] border-[#e0a800] cursor-grab', tag: 'bg-[#ffe08a] text-[#5c3b00]' },
@@ -156,13 +156,13 @@ export function Board({ week, posts }: { week: string; posts: SocialPost[] }) {
             <span className="line-clamp-3 text-[15px] leading-normal">{sel.text}</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to={`/admin/social/posts/${sel.id}`} className={`${button} flex items-center border border-line bg-white text-brand-blue no-underline`}>Fine-tune with Ella →</Link>
+            <Link to={`/admin/social/posts/${sel.id}`} className={`${button} flex items-center border border-line bg-white text-brand-blue no-underline`}>Fine-tune with Sky →</Link>
             {sel.status === 'Draft' && <button type="button" disabled={approve.isPending} onClick={() => doApprove(sel)} className={`${button} bg-[#1f8a4c] text-white`}>{approve.isPending ? 'Scheduling…' : '✓ Approve'}</button>}
             <button type="button" onClick={() => { setSelected(null); setMsg(null) }} className={`${button} border border-line bg-white text-slate-900`}>Done</button>
           </div>
         </section>
       )}
-      <p className="text-[13px] text-slate-500">Best times come from 2026 studies by Buffer and Sprout Social, which don't fully agree. After a month, your own results tell us which time works best. Times are Eastern. Moving an approved post updates Buffer by itself. A new spot must be at least 10 minutes away.</p>
+      <p className="text-[13px] text-slate-500">These times are a starting guess. After a month, your own results tell us which time works best. Times are Eastern. Moving an approved post updates Buffer by itself. A new spot must be at least 10 minutes away.</p>
     </>
   )
 }

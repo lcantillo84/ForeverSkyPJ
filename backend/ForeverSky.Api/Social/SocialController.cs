@@ -31,11 +31,13 @@ public class SocialController(AppDbContext db, Buffer buffer, AuditLog audit, Ti
     [HttpPost("posts/{id:guid}/photo")]
     [Authorize(Policy = Permissions.AiUse)]
     [RequestSizeLimit(MaxPhotoBytes + 100_000)]
-    public async Task<IActionResult> UploadPhoto(Guid id, IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> UploadPhoto(Guid id, IFormFile file, [FromForm] string? consent, CancellationToken ct)
     {
         var post = await db.SocialPosts.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (post is null) return NotFound();
         if (post.Status != SocialPostStatus.Draft) return Invalid("Only a draft can change its photo.");
+        if (!Enum.GetNames<PhotoConsent>().Contains(consent) || !Enum.TryParse<PhotoConsent>(consent, false, out var choice))
+            return Invalid("Say what's in the photo: \"Product only\" or \"Client - I have their OK\".", "consent");
         if (file.Length == 0 || file.Length > MaxPhotoBytes) return Invalid("Choose a photo under 2 MB.");
         using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
@@ -43,13 +45,13 @@ public class SocialController(AppDbContext db, Buffer buffer, AuditLog audit, Ti
         if (ImageType(bytes) is not { } type) return Invalid("Choose a JPEG, PNG or WebP photo.");
 
         if (post.PhotoId is { } old) db.SocialPhotos.RemoveRange(db.SocialPhotos.Where(p => p.Id == old));
-        var photo = new SocialPhoto { Id = Guid.NewGuid(), ContentType = type, Bytes = bytes, CreatedAt = clock.GetUtcNow() };
+        var photo = new SocialPhoto { Id = Guid.NewGuid(), ContentType = type, Consent = choice, Bytes = bytes, CreatedAt = clock.GetUtcNow() };
         db.SocialPhotos.Add(photo);
         post.PhotoId = photo.Id;
         post.UpdatedAt = photo.CreatedAt;
         await db.SaveChangesAsync(ct);
-        await audit.RecordAsync("Added social post photo", $"{id} ({bytes.Length / 1024} KB)");
-        return Ok(new { photoId = photo.Id });
+        await audit.RecordAsync("Added social post photo", $"{id} ({bytes.Length / 1024} KB, {choice})");
+        return Ok(new { photoId = photo.Id, consent = choice.ToString() });
     }
 
     [HttpGet("photos/{id:guid}")]
@@ -70,6 +72,6 @@ public class SocialController(AppDbContext db, Buffer buffer, AuditLog audit, Ti
         _ => null,
     };
 
-    private BadRequestObjectResult Invalid(string message) =>
-        BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]> { ["file"] = [message] }));
+    private BadRequestObjectResult Invalid(string message, string field = "file") =>
+        BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [message] }));
 }

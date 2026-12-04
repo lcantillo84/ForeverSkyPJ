@@ -59,8 +59,8 @@ public class AccountController(UserManager<AppUser> users, SignInManager<AppUser
             await users.ResetAuthenticatorKeyAsync(user);
             key = await users.GetAuthenticatorKeyAsync(user);
         }
-        var label = UrlEncoder.Default.Encode($"Just Cool It:{user.Email}");
-        return new TwoFactorStatus(false, key, $"otpauth://totp/{label}?secret={key}&issuer={UrlEncoder.Default.Encode("Just Cool It")}&digits=6", 0);
+        var label = UrlEncoder.Default.Encode($"Forever Sky:{user.Email}");
+        return new TwoFactorStatus(false, key, $"otpauth://totp/{label}?secret={key}&issuer={UrlEncoder.Default.Encode("Forever Sky")}&digits=6", 0);
     }
 
     [HttpPost("2fa/enable")]

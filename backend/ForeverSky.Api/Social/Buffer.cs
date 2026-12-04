@@ -12,7 +12,7 @@ public class BufferOptions
 {
     public const string SectionName = "Buffer";
     public string ApiKey { get; set; } = string.Empty;
-    public string PublicBaseUrl { get; set; } = "https://coollast.com";
+    public string PublicBaseUrl { get; set; } = string.Empty;
 }
 
 public class BufferException(string message) : Exception(message);
@@ -32,7 +32,9 @@ public class Buffer(HttpClient http, IOptions<BufferOptions> options)
 
     public bool Configured => _o.ApiKey.Length > 0;
 
-    public string PhotoUrl(Guid photoId) => $"{_o.PublicBaseUrl.TrimEnd('/')}/api/social/photos/{photoId}";
+    public string PhotoUrl(Guid photoId) => _o.PublicBaseUrl.Length == 0
+        ? throw new BufferException("Photo posts work once the site is live: Buffer needs a public web address to fetch the photo.")
+        : $"{_o.PublicBaseUrl.TrimEnd('/')}/api/social/photos/{photoId}";
 
     public async Task<IReadOnlyList<BufferChannel>> ChannelsAsync(CancellationToken ct)
     {
@@ -45,7 +47,7 @@ public class Buffer(HttpClient http, IOptions<BufferOptions> options)
 
     public async Task<BufferPost> CreateAsync(BufferChannel channel, string text, DateTimeOffset dueAt, string? photoUrl, CancellationToken ct)
     {
-        if (channel.Service == "instagram" && string.IsNullOrEmpty(photoUrl)) throw new BufferException("Instagram needs a photo.");
+        if (SocialWriter.PhotoChannels.Contains(channel.Service) && string.IsNullOrEmpty(photoUrl)) throw new BufferException($"{SocialWriter.Names(channel.Service)} needs a photo.");
         var assets = string.IsNullOrEmpty(photoUrl) ? "[]" : $"[{{ image: {{ url: {Str(photoUrl)} }} }}]";
         var metadata = channel.Service switch
         {
