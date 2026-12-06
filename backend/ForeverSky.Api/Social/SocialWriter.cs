@@ -34,7 +34,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public static readonly string[] AllChannels = ["instagram", "tiktok", "facebook"];
     public static readonly string[] PhotoChannels = ["instagram", "tiktok"];
     public const int DefaultPerWeek = 7;
-    public static readonly int[] PerWeek = [5, 7];
+    public static readonly int[] PerWeek = [5, 7, 14];
     private static readonly (int Day, int Hour, string Channels)[] Week = [(0, 19, "tiktok"), (1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook"), (6, 10, "instagram,facebook")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -125,8 +125,10 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         return new DateTimeOffset(local, StudioClock.Zone.GetUtcOffset(local)).ToUniversalTime();
     }
 
+    private static readonly (int Day, int Hour, string Channels)[] Daily = [.. Enumerable.Range(0, 7).SelectMany(d => new[] { (d, d >= 5 ? 10 : 12, "instagram,facebook"), (d, 19, "tiktok") })];
+
     public static IReadOnlyList<SocialSlot> Slots(DateOnly week, int count = DefaultPerWeek) =>
-        [.. (count == 5 ? Week[1..6] : Week).Select(s => new SocialSlot(Local(Monday(week).AddDays(s.Day), s.Hour), s.Channels))];
+        [.. (count switch { 5 => Week[1..6], 14 => Daily, _ => Week }).Select(s => new SocialSlot(Local(Monday(week).AddDays(s.Day), s.Hour), s.Channels))];
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), StudioClock.Zone).DateTime);
 

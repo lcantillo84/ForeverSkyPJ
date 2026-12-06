@@ -83,7 +83,7 @@ export function stepIndex(status: SocialStatus) {
   return status === 'Posted' ? 5 : status === 'Scheduled' || status === 'Approved' ? 4 : 3
 }
 
-export const perWeekOptions = [7, 5]
+export const perWeekOptions = [7, 5, 14]
 
 export function approvedNote(post: Pick<SocialPost, 'status' | 'dueAt' | 'error'>) {
   if (post.status === 'Scheduled') return `In Buffer. It posts ${dueLabel(post.dueAt)}.`
@@ -129,9 +129,9 @@ export const weekDays = (week: string) => Array.from({ length: 7 }, (_, i) => ne
 export type Aim = { channel: string; aim: string; best: string; min: number; max: number }
 
 export const aims: Aim[] = [
-  { channel: 'instagram', aim: '3–4 posts a week, each with a photo', best: 'Tue and Thu around noon, Sat and Sun morning', min: 3, max: 5 },
-  { channel: 'tiktok', aim: '2–3 posts a week, each with a photo', best: 'Mon, Wed and Fri evening', min: 2, max: 4 },
-  { channel: 'facebook', aim: '3–4 posts a week, each with a photo', best: 'Same time as Instagram', min: 3, max: 5 },
+  { channel: 'instagram', aim: '3–4 posts a week, up to one a day, each with a photo', best: 'Around noon, Sat and Sun morning', min: 3, max: 7 },
+  { channel: 'tiktok', aim: '2–3 posts a week, up to one a day, each with a photo', best: 'Evening, around 7 PM', min: 2, max: 7 },
+  { channel: 'facebook', aim: '3–4 posts a week, up to one a day, each with a photo', best: 'Same time as Instagram', min: 3, max: 7 },
 ]
 
 export const wordCount = (text: string) => text.replace(/#\w+/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length

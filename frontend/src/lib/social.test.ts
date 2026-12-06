@@ -112,7 +112,8 @@ describe('social helpers', () => {
     expect(aims.map((a) => a.channel)).toEqual(['instagram', 'tiktok', 'facebook'])
     expect(guideStatus(0, instagram, 0)).toEqual({ text: 'Add 3 more', tone: 'low' })
     expect(guideStatus(3, instagram, 0)).toEqual({ text: 'On track', tone: 'ok' })
-    expect(guideStatus(6, instagram, 0)).toEqual({ text: 'More than needed', tone: 'low' })
+    expect(guideStatus(8, instagram, 0)).toEqual({ text: 'More than needed', tone: 'low' })
+    expect(guideStatus(7, instagram, 0)).toEqual({ text: 'On track', tone: 'ok' })
     expect(guideStatus(3, instagram, 2)).toEqual({ text: '2 waiting for a Buffer spot', tone: 'ok' })
   })
 

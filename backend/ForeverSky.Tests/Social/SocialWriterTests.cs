@@ -107,6 +107,21 @@ public class SocialWriterTests
     }
 
     [Fact]
+    public void Fourteen_a_week_posts_on_every_channel_every_day()
+    {
+        var slots = SocialWriter.Slots(new DateOnly(2026, 12, 9), 14);
+
+        Assert.Equal(14, slots.Count);
+        Assert.Equal(7, slots.Count(s => s.Channels == "tiktok"));
+        Assert.Equal(7, slots.Count(s => s.Channels == "instagram,facebook"));
+        Assert.Equal((new DateTimeOffset(2026, 12, 7, 17, 0, 0, TimeSpan.Zero), "instagram,facebook"), (slots[0].DueAt, slots[0].Channels));
+        Assert.Equal((new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero), "tiktok"), (slots[1].DueAt, slots[1].Channels));
+        Assert.Equal((new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero), "instagram,facebook"), (slots[10].DueAt, slots[10].Channels));
+        Assert.Equal(slots.OrderBy(s => s.DueAt), slots);
+        Assert.Equal(14, slots.Select(s => s.DueAt).Distinct().Count());
+    }
+
+    [Fact]
     public async Task Planning_a_week_that_is_over_saves_nothing()
     {
         _now = new DateTimeOffset(2026, 11, 29, 16, 0, 0, TimeSpan.Zero);

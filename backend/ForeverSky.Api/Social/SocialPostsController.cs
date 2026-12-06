@@ -23,7 +23,7 @@ public record SocialMoveRequest(DateTimeOffset DueAt);
 public class SocialPlanRequestValidator : AbstractValidator<SocialPlanRequest>
 {
     public SocialPlanRequestValidator() =>
-        RuleFor(r => r.Count).Must(c => c is null || SocialWriter.PerWeek.Contains(c.Value)).WithMessage("Pick 5 or 7 posts a week.");
+        RuleFor(r => r.Count).Must(c => c is null || SocialWriter.PerWeek.Contains(c.Value)).WithMessage("Pick 5, 7 or 14 posts a week.");
 }
 
 public class SocialOwnPostRequestValidator : AbstractValidator<SocialOwnPostRequest>
