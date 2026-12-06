@@ -8,6 +8,7 @@ export interface AdminNavItem {
 }
 
 export const adminNav: AdminNavItem[] = [
+  { label: 'Plan my week', to: '/admin/plan', permission: 'AI.Use' },
   { label: 'Sky', to: '/admin/sky', permission: 'AI.Use' },
   { label: 'Social posts', to: '/admin/social', permission: 'AI.Use' },
   { label: 'Picture maker', to: '/admin/picture-maker', permission: 'AI.Use' },

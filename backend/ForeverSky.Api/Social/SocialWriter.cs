@@ -9,7 +9,8 @@ using Microsoft.Extensions.Options;
 namespace ForeverSky.Api.Social;
 
 public record SocialPostResponse(Guid Id, DateTimeOffset DueAt, IReadOnlyList<string> Channels, string Status, string PhotoIdea, Guid? PhotoId,
-    string Text, int Version, bool ByOwner, string? RejectReason, string? Links, string? Error, SocialStats? Stats);
+    string Text, int Version, bool ByOwner, string? RejectReason, string? Links, string? Error, SocialStats? Stats,
+    string? Story = null, string? Beat = null, SocialPicture? Picture = null);
 public record SocialStats(int? Reactions, int? Comments, int? Shares, int? Impressions, int? Reach, DateTimeOffset At);
 public record SocialVersionResponse(int Number, string Text, bool ByOwner, string? Instruction, DateTimeOffset CreatedAt);
 public record SocialPostDetail(SocialPostResponse Post, IReadOnlyList<SocialVersionResponse> Versions, IReadOnlyList<SocialCheck> Check, string? PhotoConsent);
@@ -36,6 +37,10 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public static readonly string[] PhotoChannels = ["instagram", "tiktok"];
     public const int DefaultPerWeek = 7;
     public static readonly int[] PerWeek = [5, 7, 14];
+    public const int StoryDays = 5;
+    public const int StoryHour = 12;
+    public const string StoryChannels = "instagram,facebook";
+    public const int RecentPhotoDays = 7;
     private static readonly (int Day, int Hour, string Channels)[] Week = [(0, 19, "tiktok"), (1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook"), (6, 10, "instagram,facebook")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -109,12 +114,61 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         },
     });
 
+    public static readonly string StoryPrompt = $"""
+        This is a story week. These rules add to the rules above:
+        - The posts tell one story, in order. The first post starts the story, each middle post adds one new beat, and the last post ends by asking followers one simple question.
+        - "story": the week's story in one line of at most 12 words.
+        - "beat": this post's part of the story in 2 to 6 words.
+        - "picture" holds the words and photo for the post's picture. "design" is one of: photoTitle (kicker, title, accent), photoCard (title, accent, body), pov (body), poll (title is the question, body is a small line), quote (body is the words, kicker is a small line), follow (title, accent, body). Leave the fields a design doesn't use as "". Use poll for the last post.
+        - Picture words: 2 to 6 words in each field. The picture never says a price, fact or promise the post doesn't say.
+        - "photo" is one of these Sunstone photos: {string.Join(", ", SocialPicture.Photos)}. Use each photo at most once this week, and prefer photos that are not in recent_photos.
+        - Metals: only Silver and Gold-filled. Never write "rose" or rose gold.
+        - Name both Delray Beach and Boca Raton in the words of every post.
+        """;
+
+    public static readonly Dictionary<string, JsonElement> StoryPlanSchema = Schema(new
+    {
+        story = new { type = "string" },
+        posts = new
+        {
+            type = "array",
+            items = new
+            {
+                type = "object",
+                properties = new
+                {
+                    text = new { type = "string" },
+                    photoIdea = new { type = "string" },
+                    idea = new { type = "integer" },
+                    beat = new { type = "string" },
+                    picture = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            design = new { type = "string", @enum = SocialPicture.Designs },
+                            photo = new { type = "string", @enum = SocialPicture.Photos },
+                            kicker = new { type = "string" },
+                            title = new { type = "string" },
+                            accent = new { type = "string" },
+                            body = new { type = "string" },
+                        },
+                        required = new[] { "design", "photo", "kicker", "title", "accent", "body" },
+                        additionalProperties = false,
+                    },
+                },
+                required = new[] { "text", "photoIdea", "idea", "beat", "picture" },
+                additionalProperties = false,
+            },
+        },
+    });
+
     public static readonly Dictionary<string, JsonElement> IdeasSchema = Schema(new { ideas = new { type = "array", items = new { type = "string" } } });
 
     public static readonly Dictionary<string, JsonElement> ReviseSchema = Schema(new { text = new { type = "string" }, cantDo = new { type = "string" } });
 
-    private record PlannedPost(string? Text, string? PhotoIdea, int Idea);
-    private record PlanReply(List<PlannedPost>? Posts);
+    private record PlannedPost(string? Text, string? PhotoIdea, int Idea, string? Beat = null, SocialPicture? Picture = null);
+    private record PlanReply(List<PlannedPost>? Posts, string? Story = null);
     private record IdeasReply(List<string>? Ideas);
     private record ReviseReply(string? Text, string? CantDo);
 
@@ -130,6 +184,9 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
 
     public static IReadOnlyList<SocialSlot> Slots(DateOnly week, int count = DefaultPerWeek) =>
         [.. (count switch { 5 => Week[1..6], 14 => Daily, _ => Week }).Select(s => new SocialSlot(Local(Monday(week).AddDays(s.Day), s.Hour), s.Channels))];
+
+    public static IReadOnlyList<SocialSlot> StorySlots(DateOnly week) =>
+        [.. Enumerable.Range(0, StoryDays).Select(d => new SocialSlot(Local(Monday(week).AddDays(d), StoryHour), StoryChannels))];
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), StudioClock.Zone).DateTime);
 
@@ -148,19 +205,19 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         return [.. posts.Select(Response)];
     }
 
-    public async Task<IReadOnlyList<SocialPostResponse>> PlanWeekAsync(DateOnly week, string userId, CancellationToken ct, int count = DefaultPerWeek)
+    public async Task<IReadOnlyList<SocialPostResponse>> PlanWeekAsync(DateOnly week, string userId, CancellationToken ct, int count = DefaultPerWeek, bool story = false)
     {
         await Gate.WaitAsync(ct);
         try
         {
             var existing = await WeekAsync(week, ct);
             if (existing.Count > 0) return existing;
-            var slots = Slots(week, count).Where(s => s.DueAt >= clock.GetUtcNow() + SocialPublisher.MinLead).ToList();
+            var slots = (story ? StorySlots(week) : Slots(week, count)).Where(s => s.DueAt >= clock.GetUtcNow() + SocialPublisher.MinLead).ToList();
             if (slots.Count == 0) throw new SocialException("This week is over. Plan next week.");
             await ai.EnsureAvailableAsync(ct);
             var ideas = await db.SocialIdeas.Where(i => i.UsedAt == null).OrderByDescending(i => i.CreatedAt).Take(Ideas).ToListAsync(ct);
             var hits = (await library.SearchAsync(Query, ct)).Take(Passages).ToList();
-            await WriteAsync(slots, ideas, hits, userId, ct);
+            await WriteAsync(slots, ideas, hits, userId, ct, story);
             return await WeekAsync(week, ct);
         }
         finally
@@ -203,6 +260,28 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         var now = clock.GetUtcNow();
         var taken = (await db.SocialPosts.Where(p => p.DueAt > now && p.Status != SocialPostStatus.Rejected).Select(p => p.DueAt).ToListAsync(ct)).ToHashSet();
         return Enumerable.Range(0, 12).SelectMany(w => Slots(Today.AddDays(7 * w))).FirstOrDefault(s => s.DueAt > now && !taken.Contains(s.DueAt));
+    }
+
+    public async Task<IReadOnlyList<string>> RecentPhotosAsync(CancellationToken ct)
+    {
+        var since = clock.GetUtcNow().AddDays(-RecentPhotoDays);
+        var pictures = await db.SocialPosts.AsNoTracking().Where(p => p.Picture != null && p.DueAt >= since && p.Status != SocialPostStatus.Rejected)
+            .OrderBy(p => p.DueAt).Select(p => p.Picture).ToListAsync(ct);
+        return [.. pictures.Select(SocialPicture.FromJson).Select(p => p?.Photo).OfType<string>().Where(SocialPicture.Photos.Contains).Distinct()];
+    }
+
+    public async Task<string> PlanInputAsync(IReadOnlyList<SocialSlot> slots, IReadOnlyList<SocialIdea> ideas, IReadOnlyList<StudioFactHit> hits, CancellationToken ct, bool story = false)
+    {
+        var input = await PlanInputAsync(slots, ideas, hits, ct);
+        if (!story) return input;
+        var recent = await RecentPhotosAsync(ct);
+        return $"""
+            {input}
+
+            <recent_photos>
+            {(recent.Count == 0 ? "None." : string.Join("\n", recent.Select(r => $"- {r}")))}
+            </recent_photos>
+            """;
     }
 
     public async Task<string> PlanInputAsync(IReadOnlyList<SocialSlot> slots, IReadOnlyList<SocialIdea> ideas, IReadOnlyList<StudioFactHit> hits, CancellationToken ct)
@@ -268,14 +347,18 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
 
     public static int Engagement(SocialPost p) => (p.Reactions ?? 0) + (p.Comments ?? 0) + (p.Shares ?? 0);
 
-    private async Task<IReadOnlyList<SocialPost>> WriteAsync(IReadOnlyList<SocialSlot> slots, IReadOnlyList<SocialIdea> ideas, IReadOnlyList<StudioFactHit> hits, string userId, CancellationToken ct)
+    private async Task<IReadOnlyList<SocialPost>> WriteAsync(IReadOnlyList<SocialSlot> slots, IReadOnlyList<SocialIdea> ideas, IReadOnlyList<StudioFactHit> hits, string userId, CancellationToken ct, bool story = false)
     {
         var o = options.Value;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(o.TimeoutSeconds));
-        var input = await PlanInputAsync(slots, ideas, hits, timeout.Token);
+        var input = await PlanInputAsync(slots, ideas, hits, timeout.Token, story);
+        var used = story ? (await RecentPhotosAsync(timeout.Token)).ToHashSet() : [];
         var modelId = o.Model(ModelTier.Light);
-        var reply = await model.SendAsync(new ChatRequest(modelId, PlanPrompt, [new UserTurn(input)], [], 1000 * slots.Count, Cache: false, Think: false, Schema: PlanSchema), timeout.Token);
+        var request = story
+            ? new ChatRequest(modelId, $"{PlanPrompt}\n{StoryPrompt}", [new UserTurn(input)], [], 1500 * slots.Count, Cache: false, Think: false, Schema: StoryPlanSchema)
+            : new ChatRequest(modelId, PlanPrompt, [new UserTurn(input)], [], 1000 * slots.Count, Cache: false, Think: false, Schema: PlanSchema);
+        var reply = await model.SendAsync(request, timeout.Token);
         await ai.RecordAsync(userId, modelId, reply, CancellationToken.None, "social-plan");
         Log("social-plan", reply);
 
@@ -287,15 +370,19 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
             throw new SocialException("Sky's answer was not in the expected shape. Try again.");
 
         var now = clock.GetUtcNow();
+        var storyLine = story && parsed?.Story?.Trim() is { Length: > 0 } line ? Cut(line, SocialPicture.StoryChars) : null;
         var posts = slots.Select((s, i) =>
         {
             var p = planned[i];
             var idea = p.Idea >= 1 && p.Idea <= ideas.Count ? ideas[p.Idea - 1] : null;
             if (idea is not null) idea.UsedAt = now;
+            var picture = story ? SocialPicture.Safe(p.Picture, used) : null;
+            if (picture is not null) used.Add(picture.Photo);
             return new SocialPost
             {
                 Id = Guid.NewGuid(), IdeaId = idea?.Id, DueAt = s.DueAt, Channels = s.Channels, Status = SocialPostStatus.Draft,
                 PhotoIdea = Cut((p.PhotoIdea ?? "").Trim(), PhotoIdeaChars), CreatedAt = now, UpdatedAt = now,
+                Story = storyLine, Beat = story && p.Beat?.Trim() is { Length: > 0 } beat ? Cut(beat, SocialPicture.BeatChars) : null, Picture = picture?.ToJson(),
                 Versions = [new SocialPostVersion { Number = 1, Text = Cut(p.Text!.Trim(), TextChars), CreatedAt = now }],
             };
         }).ToList();
@@ -507,7 +594,8 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         var v = Current(p);
         return new SocialPostResponse(p.Id, p.DueAt, p.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries), p.Status.ToString(), p.PhotoIdea, p.PhotoId,
             v.Text, v.Number, v.ByOwner, p.RejectReason, p.Links, p.Error,
-            p.StatsAt is { } at ? new SocialStats(p.Reactions, p.Comments, p.Shares, p.Impressions, p.Reach, at) : null);
+            p.StatsAt is { } at ? new SocialStats(p.Reactions, p.Comments, p.Shares, p.Impressions, p.Reach, at) : null,
+            p.Story, p.Beat, SocialPicture.FromJson(p.Picture));
     }
 
     public static string Names(string channels) =>

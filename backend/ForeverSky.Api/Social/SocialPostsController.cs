@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ForeverSky.Api.Social;
 
 public record SocialIdeaRequest(string Text);
-public record SocialPlanRequest(DateOnly Week, int? Count = null);
+public record SocialPlanRequest(DateOnly Week, int? Count = null, bool? Story = null);
 public record SocialWeekRequest(DateOnly Week);
 public record SocialOwnPostRequest(string Text, DateTimeOffset DueAt, IReadOnlyList<string> Channels, string? PhotoIdea);
 public record SocialReviseRequest(string Instruction);
@@ -113,7 +113,7 @@ public class SocialPostsController(SocialWriter writer, SocialPublisher publishe
     [EnableRateLimiting(SecurityExtensions.AssistantRateLimit)]
     public Task<IActionResult> Plan(SocialPlanRequest request, CancellationToken ct) => Run(async () =>
     {
-        var posts = await writer.PlanWeekAsync(request.Week, UserId, ct, request.Count ?? SocialWriter.DefaultPerWeek);
+        var posts = await writer.PlanWeekAsync(request.Week, UserId, ct, request.Count ?? SocialWriter.DefaultPerWeek, request.Story == true);
         await audit.RecordAsync("Sky planned the week's posts", $"{SocialWriter.Monday(request.Week):yyyy-MM-dd}");
         return Ok(posts);
     }, ct);

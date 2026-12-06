@@ -528,6 +528,131 @@ public class SocialWriterTests
 
         Assert.Empty(model.Requests);
     }
+
+    private static object Picture(string design, string photo, string title = "Week one") => new { design, photo, kicker = "My first", title, accent = "of many", body = "" };
+
+    private static string StoryPlan(params object[] pictures) => JsonSerializer.Serialize(new
+    {
+        story = "From my first weld to my first booking",
+        posts = Enumerable.Range(0, SocialWriter.StoryDays).Select(i => new
+        {
+            text = $"Day {i + 1}: silver chains in Delray Beach and Boca Raton. #delraybeach #bocaraton",
+            photoIdea = "A silver chain on a wrist.",
+            idea = 0,
+            beat = $"Beat {i + 1}",
+            picture = i < pictures.Length ? pictures[i] : Picture(i == SocialWriter.StoryDays - 1 ? "poll" : "photoTitle", SocialPicture.Photos[i + 1], $"Title {i + 1}"),
+        }),
+    });
+
+    private async Task AddPicturePost(int days, string photo, SocialPostStatus status = SocialPostStatus.Draft)
+    {
+        var post = await AddPost($"Picture post {photo}", false, status);
+        (post.DueAt, post.Picture) = (Now.AddDays(-days), new SocialPicture("photoTitle", photo, "", "Title", "", "").ToJson());
+        await _db.SaveChangesAsync();
+    }
+
+    private static string RepoFile(string relative)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, relative))) return File.ReadAllText(Path.Combine(dir.FullName, relative));
+        throw new FileNotFoundException(relative);
+    }
+
+    [Fact]
+    public void Story_week_slots_are_monday_to_friday_at_noon_florida_time_on_instagram_and_facebook()
+    {
+        var slots = SocialWriter.StorySlots(new DateOnly(2026, 12, 16));
+
+        Assert.Equal(Enumerable.Range(14, 5).Select(d => new DateTimeOffset(2026, 12, d, 17, 0, 0, TimeSpan.Zero)), slots.Select(s => s.DueAt));
+        Assert.All(slots, s => Assert.Equal("instagram,facebook", s.Channels));
+        Assert.Equal(5, SocialWriter.Slots(new DateOnly(2026, 12, 16), 5).Count);
+        Assert.Contains(SocialWriter.Slots(new DateOnly(2026, 12, 16), 5), s => s.Channels == "tiktok");
+    }
+
+    [Fact]
+    public async Task Story_week_saves_the_story_beats_and_pictures_for_monday_to_friday()
+    {
+        var (writer, model) = Writer(StoryPlan());
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        Assert.Equal(SocialWriter.StorySlots(Week).Select(s => s.DueAt), posts.Select(p => p.DueAt));
+        Assert.All(posts, p => Assert.Equal(["instagram", "facebook"], p.Channels));
+        Assert.All(posts, p => Assert.Equal("From my first weld to my first booking", p.Story));
+        Assert.Equal(["Beat 1", "Beat 2", "Beat 3", "Beat 4", "Beat 5"], posts.Select(p => p.Beat));
+        Assert.Equal(new SocialPicture("photoTitle", "wrist-bowl", "My first", "Title 1", "of many", ""), posts[0].Picture);
+        Assert.Equal("poll", posts[4].Picture!.Design);
+        var saved = await _db.SocialPosts.OrderBy(p => p.DueAt).FirstAsync();
+        Assert.Equal(posts[0].Picture, SocialPicture.FromJson(saved.Picture));
+        Assert.True(saved.Picture!.Length <= 1500);
+        var request = model.Requests.Single();
+        Assert.Same(SocialWriter.StoryPlanSchema, request.Schema);
+        Assert.Contains(SocialWriter.StoryPrompt, request.System);
+        Assert.StartsWith(SocialWriter.PlanPrompt, request.System);
+        Assert.Equal("social-plan", (await _db.AiUsage.SingleAsync()).Feature);
+    }
+
+    [Fact]
+    public async Task Story_week_turns_an_unknown_design_or_photo_into_a_photo_card_with_the_first_unused_photo()
+    {
+        await AddPicturePost(2, "three-chains");
+        var (writer, _) = Writer(StoryPlan(Picture("photoTitle", "wrist-bowl"), Picture("poll", "wrist-stripes"), Picture("collage", "beach-sunset")));
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        Assert.Equal(new SocialPicture("photoCard", "leather-patch", "My first", "Week one", "of many", ""), posts[2].Picture);
+        Assert.Equal("poll", posts[1].Picture!.Design);
+        Assert.All(posts, p => Assert.Contains(p.Picture!.Photo, SocialPicture.Photos));
+        Assert.All(posts, p => Assert.Contains(p.Picture!.Design, SocialPicture.Designs));
+    }
+
+    [Fact]
+    public async Task Story_week_input_lists_only_the_photos_used_in_the_last_seven_days()
+    {
+        await AddPicturePost(3, "snip");
+        await AddPicturePost(10, "my-kit");
+        await AddPicturePost(1, "my-welder", SocialPostStatus.Rejected);
+        var (writer, model) = Writer(StoryPlan());
+
+        await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        var input = Assert.IsType<UserTurn>(model.Requests.Single().Turns.Single()).Text;
+        Assert.Equal("- snip", Block(input, "recent_photos"));
+        Assert.Contains("prefer photos that are not in recent_photos", SocialWriter.StoryPrompt);
+        Assert.Contains("Never write \"rose\"", SocialWriter.StoryPrompt);
+        Assert.Contains("Name both Delray Beach and Boca Raton", SocialWriter.StoryPrompt);
+    }
+
+    [Fact]
+    public async Task Weeks_planned_the_old_way_and_old_posts_show_exactly_as_before()
+    {
+        var old = await AddPost("An older post from before story weeks.", true);
+        var (writer, model) = Writer(Plan());
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default);
+
+        Assert.Equal(7, posts.Count);
+        Assert.All(posts, p => Assert.True(p.Story is null && p.Beat is null && p.Picture is null));
+        Assert.All(_db.SocialPosts, p => Assert.True(p.Story is null && p.Beat is null && p.Picture is null));
+        var request = model.Requests.Single();
+        Assert.Same(SocialWriter.PlanSchema, request.Schema);
+        Assert.Equal(SocialWriter.PlanPrompt, request.System);
+        Assert.DoesNotContain("recent_photos", Assert.IsType<UserTurn>(request.Turns.Single()).Text);
+        var response = SocialWriter.Response(old);
+        Assert.Equal(["tiktok"], response.Channels);
+        Assert.Equal(new SocialPostResponse(old.Id, old.DueAt, response.Channels, "Draft", "", null, "An older post from before story weeks.", 1, true, null, null, null, null), response);
+    }
+
+    [Fact]
+    public void Server_picture_names_match_the_designs_and_sunstone_photos_in_the_picture_maker()
+    {
+        var file = RepoFile(Path.Combine("frontend", "src", "lib", "postDesigns.ts"));
+        var designs = file[file.IndexOf("export const designs")..file.IndexOf("export const designById")];
+        var photos = System.Text.RegularExpressions.Regex.Match(file, @"sunstonePhotos = \[([^\]]*)\]").Groups[1].Value;
+
+        Assert.Equal(SocialPicture.Designs, System.Text.RegularExpressions.Regex.Matches(designs, @"\{ id: '(\w+)'").Select(m => m.Groups[1].Value));
+        Assert.Equal(SocialPicture.Photos, System.Text.RegularExpressions.Regex.Matches(photos, @"'([\w-]+)'").Select(m => m.Groups[1].Value));
+    }
 }
 
 public class SocialFactsTests

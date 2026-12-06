@@ -28,6 +28,9 @@ public class SocialPostConfiguration : IEntityTypeConfiguration<SocialPost>
         b.Property(p => p.BufferIds).HasMaxLength(400);
         b.Property(p => p.Links).HasMaxLength(1000);
         b.Property(p => p.Error).HasMaxLength(500);
+        b.Property(p => p.Story).HasMaxLength(120);
+        b.Property(p => p.Beat).HasMaxLength(80);
+        b.Property(p => p.Picture).HasMaxLength(1500);
         b.HasOne<SocialIdea>().WithMany().HasForeignKey(p => p.IdeaId).OnDelete(DeleteBehavior.SetNull);
         b.HasOne<SocialPhoto>().WithMany().HasForeignKey(p => p.PhotoId).OnDelete(DeleteBehavior.SetNull);
         b.HasMany(p => p.Versions).WithOne().HasForeignKey(v => v.PostId).OnDelete(DeleteBehavior.Cascade);

@@ -34,6 +34,18 @@ export interface SocialPost {
   links: string | null
   error: string | null
   stats: SocialStats | null
+  story?: string | null
+  beat?: string | null
+  picture?: SocialPicture | null
+}
+
+export interface SocialPicture {
+  design: string
+  photo: string
+  kicker: string
+  title: string
+  accent: string
+  body: string
 }
 
 export interface SocialStats {
@@ -108,7 +120,7 @@ export const fetchWeek = (week: string) => http<SocialPost[]>(`/api/social/posts
 export const fetchIdeas = () => http<SocialIdea[]>('/api/social/ideas')
 export const fetchDrafts = () => http<SocialPost[]>('/api/social/posts/drafts')
 export const fetchPosted = () => http<SocialPosted>('/api/social/posted')
-export const planWeek = ({ week, count }: { week: string; count: number }) => post<SocialPost[]>('posts/plan', { week, count })
+export const planWeek = ({ week, count, story }: { week: string; count: number; story?: boolean }) => post<SocialPost[]>('posts/plan', story ? { week, count, story } : { week, count })
 export const approveWeek = (week: string) => post<ApproveWeekResult>('posts/approve-week', { week })
 export const createOwnPost = (input: OwnPostInput) => post<SocialPost>('posts', input)
 export const addIdea = (text: string) => post<SocialIdea>('ideas', { text })

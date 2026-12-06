@@ -44,6 +44,9 @@ public class SocialPost
     public int? Impressions { get; set; }
     public int? Reach { get; set; }
     public DateTimeOffset? StatsAt { get; set; }
+    public string? Story { get; set; }
+    public string? Beat { get; set; }
+    public string? Picture { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<SocialPostVersion> Versions { get; set; } = [];

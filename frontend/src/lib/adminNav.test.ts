@@ -14,7 +14,7 @@ describe('visibleNav', () => {
 
   it('shows the work pages and the settings to an owner', () => {
     const owner = visibleNav(['Pilots.View', 'Orders.View', 'Finance.View', 'Users.Manage', 'AI.Use', 'Studio.Edit'])
-    expect(labels(owner)).toEqual(['Sky', 'Social posts', 'Picture maker', 'Studio Facts', 'Users'])
+    expect(labels(owner)).toEqual(['Plan my week', 'Sky', 'Social posts', 'Picture maker', 'Studio Facts', 'Users'])
     expect(owner.filter((i) => i.group === 'Settings').map((i) => i.label)).toEqual(['Users'])
   })
 
@@ -51,7 +51,7 @@ describe('bottom tabs', () => {
   })
 
   it('puts every page that is not a tab under More', () => {
-    expect(labels(moreNav([...owner]))).toEqual(['Sky', 'Picture maker', 'Studio Facts', 'Users'])
+    expect(labels(moreNav([...owner]))).toEqual(['Plan my week', 'Sky', 'Picture maker', 'Studio Facts', 'Users'])
     expect(labels(moreNav(['Studio.Edit']))).toEqual(['Studio Facts'])
   })
 })
