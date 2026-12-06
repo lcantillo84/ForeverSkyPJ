@@ -183,6 +183,13 @@ const draw: Record<DesignId, (ctx: Ctx, s: DesignState, img: Images) => void> = 
     setFont(ctx, `400 36px ${sans}`)
     ctx.fillStyle = '#44403c'
     lines(ctx, wrap(ctx, s.text.body, 840), W / 2, y + 44, 54)
+    if (s.text.page) {
+      setFont(ctx, `500 26px ${sans}`, 3)
+      ctx.fillStyle = '#a8a29e'
+      ctx.textAlign = 'right'
+      ctx.fillText(s.text.page, W - 60, H - 50)
+      ctx.textAlign = 'center'
+    }
   },
   pov(ctx, s, img) {
     photo(ctx, s, img.photo, 0, 0, W, H)
@@ -275,3 +282,25 @@ export function drawDesign(ctx: Ctx, state: DesignState, images: Images) {
   ctx.clearRect(0, 0, W, H)
   draw[state.design](ctx, state, images)
 }
+
+export const sunstonePhotos = ['three-chains', 'wrist-bowl', 'wrist-stripes', 'leather-patch', 'snip', 'my-welder', 'my-kit']
+export const photoPath = (name: string) => `/post-photos/${name}.jpg`
+
+export interface ReadyPost { name: string; photo: string | null; state: DesignState }
+
+const ready = (name: string, design: DesignId, text: Record<string, string>, more: Partial<Pick<DesignState, 'colour' | 'zoom' | 'x' | 'y'>> = {}, photo: string | null = null): ReadyPost =>
+  ({ name, photo, state: { ...startState(design), text: { ...text }, ...more } })
+
+export const readyPosts: ReadyPost[] = [
+  ready('The first two of many', 'photoTitle', { kicker: 'My first official welds', title: 'The first two', accent: 'of many ✦' }, { y: 40 }, 'three-chains'),
+  ready('What is permanent jewelry?', 'photoTitle', { kicker: 'Forever Sky ✦ 101', title: 'What is', accent: 'permanent jewelry?' }, { zoom: 1.35, x: 60, y: 42 }, 'wrist-bowl'),
+  ready('No clasp', 'photoCard', { title: 'No clasp', accent: 'just a tiny weld', body: 'A dainty chain is fitted to your wrist, cut to your size and closed with a tiny weld. Nothing to open, nothing to lose.', page: '2 / 5' }, { y: 45 }, 'wrist-stripes'),
+  ready('Does it hurt?', 'photoCard', { title: 'Does it hurt?', accent: 'not at all', body: 'A soft leather patch sits between the chain and your skin, and the weld takes a split second.', page: '3 / 5' }, { y: 55 }, 'leather-patch'),
+  ready('Can it come off?', 'photoCard', { title: 'Can it come off?', accent: 'yes, easily', body: 'Snip it at the little connecting ring. Keep your chain and it can be welded back on later.', page: '4 / 5' }, { y: 55 }, 'snip'),
+  ready('Follow my journey', 'follow', { title: 'Follow', accent: 'my journey', body: "I'm a mom and a software developer learning permanent jewelry from scratch. First bracelets coming soon to Delray Beach and Boca Raton!", foot: 'DELRAY BEACH ✦ BOCA RATON' }, { colour: 'white' }),
+  ready('Silver, rose or gold?', 'poll', { title: 'Silver, rose or gold?', sub: 'Tell me your pick in the comments ↓' }, { y: 30 }, 'three-chains'),
+  ready('POV: my welder', 'pov', { text: "POV: you're a mom on a break from tech… and you just bought a jewelry welder" }, {}, 'my-welder'),
+  ready('Small steps', 'quote', { quote: 'Small steps\nstill count.', sub: 'DAY BY DAY ✦ FOREVER SKY' }, { colour: 'cream' }),
+  ready('Meant to be forever', 'quote', { quote: 'Some things are meant to be forever.', sub: 'FOREVER SKY ✦ PERMANENT JEWELRY' }, { colour: 'gold' }),
+  ready('Trying anyway', 'quote', { quote: 'Not sure if this will work. Trying anyway.', sub: 'WEEK ONE ✦ FOREVER SKY' }, { colour: 'blush' }),
+]

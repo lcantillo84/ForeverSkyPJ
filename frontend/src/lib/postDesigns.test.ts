@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { coverRect, designById, designs, startState, wrapLines } from './postDesigns'
+import { fileName } from './pictures'
+import { coverRect, designById, designs, photoPath, readyPosts, startState, sunstonePhotos, wrapLines } from './postDesigns'
 
 const measure = (s: string) => s.length * 10
 
@@ -33,5 +34,23 @@ describe('post designs', () => {
     const a = startState('pov')
     a.text.text = 'changed'
     expect(startState('pov').text.text).not.toBe('changed')
+  })
+
+  it('ships the 11 ready posts from the first post maker, each with its Sunstone photo in the app', () => {
+    expect(readyPosts.map((p) => p.name)).toEqual(['The first two of many', 'What is permanent jewelry?', 'No clasp', 'Does it hurt?', 'Can it come off?', 'Follow my journey', 'Silver, rose or gold?', 'POV: my welder', 'Small steps', 'Meant to be forever', 'Trying anyway'])
+    for (const post of readyPosts) {
+      const design = designById(post.state.design)
+      expect(design.photo ? post.photo : null).toBe(post.photo)
+      if (post.photo) expect(sunstonePhotos).toContain(post.photo)
+      for (const f of design.fields) expect(post.state.text[f.key]).toBeTruthy()
+    }
+    const shipped = Object.keys(import.meta.glob('/public/post-photos/*.jpg'))
+    for (const name of sunstonePhotos) expect(shipped).toContain(`/public${photoPath(name)}`)
+    expect(readyPosts[5].state).toMatchObject({ design: 'follow', colour: 'white' })
+  })
+
+  it('names downloads after the post', () => {
+    expect(fileName('Silver, rose or gold?')).toBe('forever-sky-silver-rose-or-gold.jpg')
+    expect(fileName('!!!')).toBe('forever-sky-picture.jpg')
   })
 })

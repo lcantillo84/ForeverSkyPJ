@@ -1,37 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { colours, designById, designs, designSize, drawDesign, loadDesignFonts, startState, type Colour, type DesignId, type DesignState } from '../lib/postDesigns'
+import { canvasPhoto, fileName, loadImage, saveFile } from '../lib/pictures'
+import { colours, designById, designs, designSize, drawDesign, loadDesignFonts, photoPath, startState, sunstonePhotos, type Colour, type DesignId, type DesignState, type ReadyPost } from '../lib/postDesigns'
 
-const maxBytes = 2 * 1024 * 1024
 const field = 'min-h-11 w-full rounded-[10px] border border-line bg-white px-3 text-base text-stone-900'
 const plain = 'flex min-h-11 items-center rounded-[10px] border border-line bg-white px-4 text-[15px] font-semibold text-stone-900 hover:border-brand-gold disabled:opacity-60'
 const primary = 'min-h-11 rounded-[10px] bg-brand-gold px-4 text-[15px] font-semibold text-white hover:bg-brand-ink disabled:opacity-60'
 
 type Picture = ImageBitmap | HTMLImageElement
 
-function loadLogo() {
-  return new Promise<HTMLImageElement | null>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
-    img.src = '/brand/logo-full.png'
-  })
-}
-
-function toJpeg(canvas: HTMLCanvasElement, quality: number) {
-  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
-}
-
-async function canvasPhoto(canvas: HTMLCanvasElement) {
-  for (const quality of [0.9, 0.82, 0.72]) {
-    const blob = await toJpeg(canvas, quality)
-    if (blob && blob.size <= maxBytes) return blob
-  }
-  throw new Error('The picture is too big. Try a simpler photo.')
-}
-
-export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUse?: (photo: Blob) => void; busy?: boolean; useLabel?: string }) {
+export function PostMaker({ onUse, busy, useLabel = 'Use this picture', start }: { onUse?: (photo: Blob) => void; busy?: boolean; useLabel?: string; start?: ReadyPost }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [state, setState] = useState<DesignState>(() => startState())
+  const [state, setState] = useState<DesignState>(() => start ? { ...start.state, text: { ...start.state.text } } : startState())
   const [picture, setPicture] = useState<Picture | null>(null)
   const [logo, setLogo] = useState<HTMLImageElement | null>(null)
   const [ready, setReady] = useState(false)
@@ -40,9 +19,11 @@ export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUs
 
   useEffect(() => {
     let live = true
-    Promise.all([loadDesignFonts(), loadLogo()]).then(([, img]) => { if (live) { setLogo(img); setReady(true) } }).catch(() => { if (live) setReady(true) })
+    Promise.all([loadDesignFonts(), loadImage('/brand/logo-full.png'), start?.photo ? loadImage(photoPath(start.photo)) : null])
+      .then(([, img, photo]) => { if (live) { setLogo(img); setPicture(photo); setReady(true) } })
+      .catch(() => { if (live) setReady(true) })
     return () => { live = false }
-  }, [])
+  }, [start])
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -76,12 +57,15 @@ export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUs
 
   const download = async () => {
     const blob = await make()
-    if (!blob) return
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `forever-sky-${state.design}.jpg`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    if (blob) saveFile(blob, fileName(start?.name ?? state.design))
+  }
+
+  const pickOwn = async (name: string) => {
+    setError('')
+    const img = await loadImage(photoPath(name))
+    if (!img) { setError('Could not open that photo.'); return }
+    setPicture(img)
+    setState((s) => ({ ...s, zoom: 1, x: 50, y: 50 }))
   }
 
   const missingPhoto = design.photo && !picture
@@ -101,6 +85,17 @@ export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUs
             {picture ? 'Change photo' : 'Choose your photo'}
             <input type="file" accept="image/*" onChange={(e) => { onPhoto(e).catch(() => undefined) }} className="sr-only" />
           </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-[13px] font-semibold text-stone-600">Or use one of your photos</span>
+            <div className="flex flex-wrap gap-2">
+              {sunstonePhotos.map((name) => (
+                <button key={name} type="button" onClick={() => { pickOwn(name).catch(() => undefined) }} aria-label={`Use photo ${name.replace(/-/g, ' ')}`}
+                  className="size-14 overflow-hidden rounded-lg border border-line hover:border-brand-gold">
+                  <img src={photoPath(name)} alt="" className="size-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </div>
           {picture && (
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-[13px] text-stone-600">
               <span>Zoom</span><input type="range" min={1} max={3} step={0.01} value={state.zoom} onChange={(e) => setNumber('zoom', Number(e.target.value))} aria-label="Zoom" />
