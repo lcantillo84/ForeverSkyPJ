@@ -28,6 +28,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public const int WorkedDays = 60;
     public const int RecentPosts = 20;
     public const int SimilarPosts = 30;
+    public const int UpcomingDraftsMax = 40;
     public const int TextChars = 2200;
     public const int PhotoIdeaChars = 300;
     public const int IdeaChars = 500;
@@ -136,6 +137,14 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     {
         var (start, end) = (Local(Monday(week), 0), Local(Monday(week).AddDays(7), 0));
         var posts = await db.SocialPosts.AsNoTracking().Include(p => p.Versions).Where(p => p.DueAt >= start && p.DueAt < end).OrderBy(p => p.DueAt).ToListAsync(ct);
+        return [.. posts.Select(Response)];
+    }
+
+    public async Task<IReadOnlyList<SocialPostResponse>> UpcomingDraftsAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var posts = await db.SocialPosts.AsNoTracking().Include(p => p.Versions)
+            .Where(p => p.Status == SocialPostStatus.Draft && p.DueAt > now).OrderBy(p => p.DueAt).Take(UpcomingDraftsMax).ToListAsync(ct);
         return [.. posts.Select(Response)];
     }
 

@@ -104,6 +104,10 @@ public class SocialPostsController(SocialWriter writer, SocialPublisher publishe
     [Authorize(Policy = Permissions.AiUse)]
     public Task<IReadOnlyList<SocialPostResponse>> Posts([FromQuery] DateOnly? week, CancellationToken ct) => writer.WeekAsync(week ?? writer.Today, ct);
 
+    [HttpGet("posts/drafts")]
+    [Authorize(Policy = Permissions.AiUse)]
+    public Task<IReadOnlyList<SocialPostResponse>> Drafts(CancellationToken ct) => writer.UpcomingDraftsAsync(ct);
+
     [HttpPost("posts/plan")]
     [Authorize(Policy = Permissions.AiUse)]
     [EnableRateLimiting(SecurityExtensions.AssistantRateLimit)]

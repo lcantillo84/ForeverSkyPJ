@@ -97,6 +97,7 @@ export const socialKeys = {
   week: (week: string) => [...socialKeys.all, 'week', week] as const,
   ideas: () => [...socialKeys.all, 'ideas'] as const,
   posted: () => [...socialKeys.all, 'posted'] as const,
+  drafts: () => [...socialKeys.all, 'drafts'] as const,
   post: (id: string) => [...socialKeys.all, 'post', id] as const,
 }
 
@@ -105,6 +106,7 @@ const post = <T>(path: string, body?: unknown) => http<T>(`/api/social/${path}`,
 export const fetchChannels = () => http<SocialChannels>('/api/social/channels')
 export const fetchWeek = (week: string) => http<SocialPost[]>(`/api/social/posts?week=${week}`)
 export const fetchIdeas = () => http<SocialIdea[]>('/api/social/ideas')
+export const fetchDrafts = () => http<SocialPost[]>('/api/social/posts/drafts')
 export const fetchPosted = () => http<SocialPosted>('/api/social/posted')
 export const planWeek = ({ week, count }: { week: string; count: number }) => post<SocialPost[]>('posts/plan', { week, count })
 export const approveWeek = (week: string) => post<ApproveWeekResult>('posts/approve-week', { week })

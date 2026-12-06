@@ -2,8 +2,11 @@ import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { photoUrl, type PhotoConsent, type SocialPost, type SocialPostDetail } from '../../api/social'
 import { PostMaker } from '../../components/PostMaker'
+import { ReadyPostGrid } from '../../components/ReadyPosts'
+import { useLoaded } from '../../hooks/useDesignImages'
 import { useApprovePost, useCancelPost, useRevisePost, useSaveVersion, useSchedulePost, useSocialPost, useUndoVersion, useUploadPhoto } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
+import type { ReadyPost } from '../../lib/postDesigns'
 import { allChannels, approvedNote, askedSky, channelNames, consentLabels, etParts, etToIso, lengthNote, quickAsks, resizePhoto, statusLabel, stepIndex, textLimits, versionBy, versionLine } from '../../lib/social'
 import { Accounts } from './SocialPage'
 
@@ -105,6 +108,23 @@ function EditMyself({ post }: { post: SocialPost }) {
   )
 }
 
+function MakePicture({ busy, onUse }: { busy: boolean; onUse: (photo: Blob) => void }) {
+  const loaded = useLoaded()
+  const [start, setStart] = useState<{ post?: ReadyPost; n: number }>({ n: 0 })
+  const pick = (post?: ReadyPost) => setStart((s) => ({ post, n: s.n + 1 }))
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-auto text-[13px] font-semibold text-stone-700">Start from a ready post</span>
+        <button type="button" onClick={() => pick()} className={`${chip} rounded-lg`}>Start blank</button>
+      </div>
+      <div className="max-h-[360px] overflow-auto pr-1"><ReadyPostGrid small loaded={loaded} picked={start.post?.name} onOpen={pick} /></div>
+      <span className="text-xs text-stone-600">Or pick a design below and use your own photo or one of your Sunstone photos.</span>
+      <PostMaker key={start.n} start={start.post} busy={busy} useLabel="Use on this post" onUse={onUse} />
+    </div>
+  )
+}
+
 function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | null }) {
   const [picked, setPicked] = useState(post.channels[0] ?? 'instagram')
   const channel = post.channels.includes(picked) ? picked : post.channels[0] ?? 'instagram'
@@ -171,7 +191,7 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
             </div>
             {!kind && <span className="text-xs text-stone-600">Choose what's in the photo first. A client photo needs their OK.</span>}
             {!post.photoId && <span className="text-xs text-stone-600">Every post needs a photo before you approve it.</span>}
-            {making && <div className="rounded-xl border border-line p-3"><PostMaker busy={upload.isPending} useLabel="Use on this post" onUse={onMade} /></div>}
+            {making && <MakePicture busy={upload.isPending} onUse={onMade} />}
             {(photoError || upload.isError) && <span role="alert" className="text-sm text-red-700">{photoError || errorMessage(upload.error)}</span>}
           </div>
         )}

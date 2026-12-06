@@ -43,6 +43,11 @@ export const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone:
 export const dueLabel = (iso: string) =>
   new Date(iso).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+export const postTitle = (text: string, max = 60) => {
+  const line = text.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line || 'Untitled post'
+}
+
 export const needsOk = (posts: SocialPost[]) => posts.filter((p) => p.status === 'Draft').length
 
 export function parseLinks(links: string | null) {

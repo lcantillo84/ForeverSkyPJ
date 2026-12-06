@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPost } from '../api/social'
-import { channelBadge, approvedNote, weekResult, aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
+import { channelBadge, approvedNote, weekResult, aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, postTitle, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
 
 const post = (status: SocialPost['status']) => ({ status }) as SocialPost
 
@@ -156,5 +156,19 @@ describe('social helpers', () => {
     expect(channelBadge('facebook').text).toBe('f')
     expect(channelBadge('pinterest')).toEqual({ text: 'PI', colour: 'bg-brand-cream text-brand-ink' })
     expect(channelBadge('').text).toBe('?')
+  })
+})
+
+describe('postTitle', () => {
+  it('uses the first non-empty line of the post', () => {
+    expect(postTitle('\n  Week one, done! ✦\n\nMore text #permanentjewelry')).toBe('Week one, done! ✦')
+  })
+
+  it('shortens long first lines', () => {
+    expect(postTitle('Why am I doing this? A mom on a break from tech tries permanent jewelry', 30)).toBe('Why am I doing this? A mom on…')
+  })
+
+  it('names empty posts', () => {
+    expect(postTitle('   ')).toBe('Untitled post')
   })
 })

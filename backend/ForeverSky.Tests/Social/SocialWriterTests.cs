@@ -458,6 +458,25 @@ public class SocialWriterTests
     }
 
     [Fact]
+    public async Task Upcoming_drafts_lists_only_future_drafts_soonest_first()
+    {
+        var (writer, _) = Writer();
+        var past = await AddPost("Old draft", true);
+        var later = await AddPost("Why am I doing this?", true);
+        var sooner = await AddPost("Week one, done!", true);
+        var approved = await AddPost("Approved one", true, SocialPostStatus.Approved);
+        later.DueAt = Now.AddDays(14);
+        sooner.DueAt = Now.AddDays(13);
+        approved.DueAt = Now.AddDays(2);
+        await _db.SaveChangesAsync();
+
+        var drafts = await writer.UpcomingDraftsAsync(default);
+
+        Assert.Equal([sooner.Id, later.Id], drafts.Select(d => d.Id));
+        Assert.DoesNotContain(drafts, d => d.Id == past.Id);
+    }
+
+    [Fact]
     public async Task Own_post_needs_ten_minutes_of_lead_time()
     {
         var (writer, _) = Writer();
