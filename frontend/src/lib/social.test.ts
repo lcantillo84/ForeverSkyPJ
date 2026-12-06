@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPost } from '../api/social'
-import { approvedNote, weekResult, aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
+import { channelBadge, approvedNote, weekResult, aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
 
 const post = (status: SocialPost['status']) => ({ status }) as SocialPost
 
@@ -147,5 +147,13 @@ describe('social helpers', () => {
     expect(weekResult({ approved: 3, sent: 2, problems: ['Fri Dec 4: Add a photo first. Every post needs one.'] }))
       .toBe('Approved 3. 2 went to Buffer, 1 waits in the app for a free spot. Still need you: Fri Dec 4: Add a photo first. Every post needs one.')
     expect(weekResult({ approved: 0, sent: 0, problems: [] })).toBe('Nothing was approved.')
+  })
+
+  it('shows its own badge for each Buffer account, because the live page blocks pictures from Instagram, TikTok and Facebook', () => {
+    expect(channelBadge('instagram')).toEqual({ text: 'IG', colour: 'bg-[#fdeaf3] text-[#9d174d]' })
+    expect(channelBadge('tiktok').text).toBe('TT')
+    expect(channelBadge('facebook').text).toBe('f')
+    expect(channelBadge('pinterest')).toEqual({ text: 'PI', colour: 'bg-brand-cream text-brand-ink' })
+    expect(channelBadge('').text).toBe('?')
   })
 })

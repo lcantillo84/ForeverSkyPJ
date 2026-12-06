@@ -10,6 +10,7 @@ export interface AdminNavItem {
 export const adminNav: AdminNavItem[] = [
   { label: 'Sky', to: '/admin/sky', permission: 'AI.Use' },
   { label: 'Social posts', to: '/admin/social', permission: 'AI.Use' },
+  { label: 'Picture maker', to: '/admin/picture-maker', permission: 'AI.Use' },
   { label: 'Studio Facts', to: '/admin/studio-facts', permission: 'Studio.Edit' },
   { label: 'Users', to: '/admin/users', permission: 'Users.Manage', group: 'Settings' },
 ]

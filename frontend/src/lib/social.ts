@@ -4,6 +4,9 @@ const zone = 'America/New_York'
 const day = 86_400_000
 
 export const channelNames: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }
+export const channelShort: Record<string, string> = { instagram: 'IG', tiktok: 'TT', facebook: 'f' }
+export const channelColour: Record<string, string> = { instagram: 'bg-[#fdeaf3] text-[#9d174d]', tiktok: 'bg-stone-900 text-white', facebook: 'bg-[#e7f0fe] text-[#1d4ed8]' }
+export const channelBadge = (service: string) => ({ text: channelShort[service] ?? (service.slice(0, 2).toUpperCase() || '?'), colour: channelColour[service] ?? 'bg-brand-cream text-brand-ink' })
 export const allChannels = ['instagram', 'tiktok', 'facebook']
 export const photoChannels = ['instagram', 'tiktok']
 export const consentLabels: Record<PhotoConsent, string> = { Product: 'Product only', ClientOk: 'Client - I have their OK' }

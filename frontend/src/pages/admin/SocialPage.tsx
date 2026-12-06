@@ -4,7 +4,7 @@ import { photoUrl, type SocialPost } from '../../api/social'
 import { useAddIdea, useApprovePost, useApproveWeek, useCancelPost, useCreateOwnPost, useDeleteIdea, useIdeaToPost, usePlanWeek, useRejectPost, useSocialChannels, useSocialIdeas, useSocialPosted, useSocialWeek, useSuggestIdeas } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
 import { Board } from './SocialBoard'
-import { allChannels, approvedNote, channelLabel, channelNames, dueLabel, etToIso, statsParts, needsOk, parseLinks, perWeekOptions, rejectReasons, shiftWeek, statusLabel, textLimits, todayIso, weekLabel, weekResult, weekStart } from '../../lib/social'
+import { allChannels, approvedNote, channelBadge, channelLabel, channelNames, dueLabel, etToIso, statsParts, needsOk, parseLinks, perWeekOptions, rejectReasons, shiftWeek, statusLabel, textLimits, todayIso, weekLabel, weekResult, weekStart } from '../../lib/social'
 
 const tabs = [{ id: 'week', label: 'This week' }, { id: 'ideas', label: 'Ideas' }, { id: 'posted', label: 'Posted' }] as const
 type TabId = (typeof tabs)[number]['id']
@@ -30,7 +30,7 @@ export function Accounts() {
     <section aria-label="Connected accounts" className="flex flex-wrap gap-2.5">
       {data.channels.map((c) => (
         <div key={c.id} className="flex min-w-[210px] flex-1 items-center gap-3 rounded-[14px] border border-line bg-white p-3">
-          {c.avatar ? <img src={c.avatar} alt="" className="size-10 rounded-full" /> : <span className="size-10 rounded-full bg-brand-cream" />}
+          <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${channelBadge(c.service).colour}`}>{channelBadge(c.service).text}</span>
           <span className="flex min-w-0 flex-col">
             <span className="text-sm font-bold text-brand-ink">{channelNames[c.service] ?? c.service}</span>
             <span className="truncate text-[13px] text-stone-600">{c.displayName || c.name}</span>

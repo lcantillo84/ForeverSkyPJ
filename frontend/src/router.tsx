@@ -3,6 +3,7 @@ import { AdminLayout } from './components/AdminLayout'
 import { RequireAuth } from './components/RequireAuth'
 import { AccountPage } from './pages/admin/AccountPage'
 import { MorePage } from './pages/admin/MorePage'
+import { PictureMakerPage } from './pages/admin/PictureMakerPage'
 import { SkyPage } from './pages/admin/SkyPage'
 import { SocialPage } from './pages/admin/SocialPage'
 import { SocialPostPage } from './pages/admin/SocialPostPage'
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: 'sky', element: <RequireAuth permission="AI.Use"><SkyPage /></RequireAuth> },
       { path: 'studio-facts', element: <RequireAuth permission="Studio.Edit"><StudioFactsPage /></RequireAuth> },
       { path: 'social', element: <RequireAuth permission="AI.Use"><SocialPage /></RequireAuth> },
+      { path: 'picture-maker', element: <RequireAuth permission="AI.Use"><PictureMakerPage /></RequireAuth> },
       { path: 'social/posts/:id', element: <RequireAuth permission="AI.Use"><SocialPostPage /></RequireAuth> },
     ],
   },

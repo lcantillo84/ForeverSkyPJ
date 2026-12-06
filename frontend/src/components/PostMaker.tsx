@@ -29,7 +29,7 @@ async function canvasPhoto(canvas: HTMLCanvasElement) {
   throw new Error('The picture is too big. Try a simpler photo.')
 }
 
-export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUse: (photo: Blob) => void; busy?: boolean; useLabel?: string }) {
+export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUse?: (photo: Blob) => void; busy?: boolean; useLabel?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<DesignState>(() => startState())
   const [picture, setPicture] = useState<Picture | null>(null)
@@ -72,7 +72,7 @@ export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUs
     try { return await canvasPhoto(canvas.current) } catch (err) { setError(err instanceof Error ? err.message : 'Could not make the picture.') }
   }
 
-  const use = async () => { const blob = await make(); if (blob) onUse(blob) }
+  const use = async () => { const blob = await make(); if (blob) onUse?.(blob) }
 
   const download = async () => {
     const blob = await make()
@@ -125,8 +125,8 @@ export function PostMaker({ onUse, busy, useLabel = 'Use this picture' }: { onUs
         </label>
       ))}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy || missingPhoto || !ready} onClick={() => { use().catch(() => undefined) }} className={primary}>{busy ? 'Saving…' : useLabel}</button>
-        <button type="button" disabled={missingPhoto || !ready} onClick={() => { download().catch(() => undefined) }} className={plain}>Download</button>
+        {onUse && <button type="button" disabled={busy || missingPhoto || !ready} onClick={() => { use().catch(() => undefined) }} className={primary}>{busy ? 'Saving…' : useLabel}</button>}
+        <button type="button" disabled={missingPhoto || !ready} onClick={() => { download().catch(() => undefined) }} className={onUse ? plain : primary}>Download</button>
       </div>
       {missingPhoto && <span className="text-[13px] text-stone-600">Choose your photo first.</span>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

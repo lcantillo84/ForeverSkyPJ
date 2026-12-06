@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom'
 import type { SocialPost } from '../../api/social'
 import { useApprovePost, useMovePost, useSocialChannels } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
-import { aims, approvedNote, channelNames, dueLabel, etParts, guideStatus, slotIso, slotOf, slotOpen, slots, todayIso, weekDays } from '../../lib/social'
+import { aims, approvedNote, channelColour as chColor, channelNames, channelShort as short, dueLabel, etParts, guideStatus, slotIso, slotOf, slotOpen, slots, todayIso, weekDays } from '../../lib/social'
 
 const button = 'min-h-11 rounded-[10px] px-4 text-[15px] font-semibold disabled:opacity-60'
-const short: Record<string, string> = { instagram: 'IG', tiktok: 'TT', facebook: 'f' }
-const chColor: Record<string, string> = { instagram: 'bg-[#fdeaf3] text-[#9d174d]', tiktok: 'bg-stone-900 text-white', facebook: 'bg-[#e7f0fe] text-[#1d4ed8]' }
 const tone = { ok: 'bg-[#e3f4ea] text-[#0f5132]', low: 'bg-[#fff4d6] text-[#5c3b00]', warn: 'bg-[#fff1e6] text-[#7c2d12]' }
 const look: Record<SocialPost['status'], { label: string; chip: string; tag: string }> = {
   Draft: { label: 'Needs your OK', chip: 'bg-[#fff4d6] border-[#e0a800] cursor-grab', tag: 'bg-[#ffe08a] text-[#5c3b00]' },
