@@ -31,7 +31,7 @@ public static class SecurityExtensions
 
         services.ConfigureApplicationCookie(o =>
         {
-            o.Cookie.Name = "jci_session";
+            o.Cookie.Name = "foreversky_session";
             o.Cookie.HttpOnly = true;
             o.Cookie.SecurePolicy = env.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
             o.Cookie.SameSite = SameSiteMode.Lax;

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: foreversky-api
+    name: foreversky
     runtime: docker
     plan: free
     region: virginia
@@ -10,8 +10,6 @@ services:
     envVars:
       - key: ConnectionStrings__Default
         sync: false
-      - key: Security__AllowedOrigins__0
-        value: https://coollast.com
       - key: Seed__OwnerEmail
         sync: false
       - key: Llm__ApiKey

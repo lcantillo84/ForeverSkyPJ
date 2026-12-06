@@ -13,6 +13,7 @@ using Scalar.AspNetCore;
 
 ForeverSky.Api.DotEnv.Load(Directory.GetCurrentDirectory());
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddInMemoryCollection(ForeverSky.Api.LiveAddress.Defaults(builder.Configuration));
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is missing.");
