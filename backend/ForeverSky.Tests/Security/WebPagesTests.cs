@@ -26,6 +26,14 @@ public class WebPagesTests
         Assert.DoesNotContain("unsafe-eval", page);
     }
 
+    [Fact]
+    public async Task The_picture_maker_preview_can_show_a_picture_made_in_the_browser()
+    {
+        var page = await PolicyFor("/admin/picture-maker");
+        Assert.Contains("img-src 'self' data: blob:;", page);
+        Assert.DoesNotContain("blob:", await PolicyFor("/api/social/posts/drafts"));
+    }
+
     [Theory]
     [InlineData("", true)]
     [InlineData("admin/projects/abc", true)]
