@@ -3,7 +3,7 @@ services:
     name: foreversky
     runtime: docker
     plan: free
-    region: virginia
+    region: oregon
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
