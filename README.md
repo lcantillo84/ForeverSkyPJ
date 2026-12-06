@@ -16,13 +16,9 @@ cd frontend && npm install && npm run dev
 ```
 
 Open http://localhost:5173 (store) or http://localhost:5173/admin (admin).
-The API applies migrations and seeds test users on startup in Development.
-
-| User | Role | Password |
-|---|---|---|
-| owner@local.test | Owner | LocalDevPassword1 |
-| admin@local.test | Admin | LocalDevPassword1 |
-| viewer@local.test | Viewer | LocalDevPassword1 |
+The API applies migrations and seeds three practice users on startup in Development:
+owner@local.test (Owner), admin@local.test (Admin) and viewer@local.test (Viewer).
+Their password is `Seed__TestUserPassword` in your own `.env` (at least 12 characters). It is never in git.
 
 API docs (Development only): http://localhost:5080/scalar
 
