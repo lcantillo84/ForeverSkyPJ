@@ -41,6 +41,17 @@ public class BufferTests
     }
 
     [Fact]
+    public async Task Waiting_counts_scheduled_posts_per_channel_including_ones_added_by_hand()
+    {
+        _api.Reply = """{"data":{"posts":{"edges":[{"node":{"id":"a","channelId":"ch-fb"}},{"node":{"id":"b","channelId":"ch-fb"}},{"node":{"id":"c","channelId":"ch-ig"}}]}}}""";
+
+        var waiting = await NewBuffer().WaitingAsync(default);
+
+        Assert.Equal(new Dictionary<string, int> { ["ch-fb"] = 2, ["ch-ig"] = 1 }, waiting);
+        Assert.Contains("filter: { status: [scheduled] }", _api.Calls.Last().Query);
+    }
+
+    [Fact]
     public async Task Instagram_sends_the_photo_and_feed_metadata()
     {
         _api.Reply = """{"data":{"createPost":{"post":{"id":"p2","status":"scheduled","dueAt":"2026-12-02T14:00:00Z"}}}}""";
@@ -165,7 +176,7 @@ public class BufferTests
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var query = body.RootElement.GetProperty("query").GetString()!;
             Calls.Add(new(request.RequestUri!.ToString(), request.Headers.Authorization!.ToString(), query));
-            var json = Reply ?? (query.Contains("organizations")
+            var json = (query.Contains("organizations") ? null : Reply) ?? (query.Contains("organizations")
                 ? """{"data":{"account":{"organizations":[{"id":"org-1","name":"Forever Sky"}]}}}"""
                 : """{"data":{"channels":[{"id":"ch-tt","name":"foreversky","displayName":"Forever Sky","service":"tiktok","avatar":"","isDisconnected":false,"isQueuePaused":false},{"id":"ch-ig","name":"foreversky","displayName":"Forever Sky","service":"instagram","avatar":"","isDisconnected":true,"isQueuePaused":false}]}}""");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

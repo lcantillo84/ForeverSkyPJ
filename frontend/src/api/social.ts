@@ -1,6 +1,6 @@
 import { http } from '../lib/http'
 
-export type SocialStatus = 'Draft' | 'Scheduled' | 'Rejected' | 'Posted' | 'Failed'
+export type SocialStatus = 'Draft' | 'Approved' | 'Scheduled' | 'Rejected' | 'Posted' | 'Failed'
 export type PhotoConsent = 'Product' | 'ClientOk'
 
 export interface SocialChannel {
@@ -17,6 +17,7 @@ export interface SocialChannels {
   configured: boolean
   channels: SocialChannel[]
   waiting: Record<string, number>
+  held: Record<string, number>
 }
 
 export interface SocialPost {
@@ -77,9 +78,17 @@ export interface SocialPostDetail {
   photoConsent: PhotoConsent | null
 }
 
-export interface ApproveResult {
-  post: SocialPost
-  skipped: string[]
+export interface ApproveWeekResult {
+  approved: number
+  sent: number
+  problems: string[]
+}
+
+export interface OwnPostInput {
+  text: string
+  dueAt: string
+  channels: string[]
+  photoIdea: string
 }
 
 export const socialKeys = {
@@ -97,13 +106,15 @@ export const fetchChannels = () => http<SocialChannels>('/api/social/channels')
 export const fetchWeek = (week: string) => http<SocialPost[]>(`/api/social/posts?week=${week}`)
 export const fetchIdeas = () => http<SocialIdea[]>('/api/social/ideas')
 export const fetchPosted = () => http<SocialPosted>('/api/social/posted')
-export const planWeek = (week: string) => post<SocialPost[]>('posts/plan', { week })
+export const planWeek = ({ week, count }: { week: string; count: number }) => post<SocialPost[]>('posts/plan', { week, count })
+export const approveWeek = (week: string) => post<ApproveWeekResult>('posts/approve-week', { week })
+export const createOwnPost = (input: OwnPostInput) => post<SocialPost>('posts', input)
 export const addIdea = (text: string) => post<SocialIdea>('ideas', { text })
 export const deleteIdea = (id: string) => http<void>(`/api/social/ideas/${id}`, { method: 'DELETE' })
 export const suggestIdeas = () => post<SocialIdea[]>('ideas/suggest')
 export const ideaToPost = (id: string) => post<SocialPost>(`ideas/${id}/post`)
 export const movePost = ({ id, dueAt }: { id: string; dueAt: string }) => post<SocialPost>(`posts/${id}/move`, { dueAt })
-export const approvePost = (id: string) => post<ApproveResult>(`posts/${id}/approve`)
+export const approvePost = (id: string) => post<SocialPost>(`posts/${id}/approve`)
 export const cancelPost = (id: string) => post<SocialPost>(`posts/${id}/cancel`)
 export const rejectPost = ({ id, reason }: { id: string; reason: string }) => post<SocialPost>(`posts/${id}/reject`, { reason })
 export const fetchPost = (id: string) => http<SocialPostDetail>(`/api/social/posts/${id}`)
@@ -114,7 +125,7 @@ export const schedulePost = ({ id, dueAt, channels }: { id: string; dueAt: strin
   http<SocialPost>(`/api/social/posts/${id}/schedule`, { method: 'PUT', body: JSON.stringify({ dueAt, channels }) })
 export const uploadPhoto = ({ id, photo, consent }: { id: string; photo: Blob; consent: PhotoConsent }) => {
   const body = new FormData()
-  body.append('file', photo, 'photo.jpg')
+  body.append('file', photo, photo.type === 'image/png' ? 'photo.png' : 'photo.jpg')
   body.append('consent', consent)
   return http<{ photoId: string; consent: PhotoConsent }>(`/api/social/posts/${id}/photo`, { method: 'POST', body })
 }

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ForeverSky.Api.Social;
 
-public record SocialChannelsResponse(bool Configured, IReadOnlyList<BufferChannel> Channels, IReadOnlyDictionary<string, int> Waiting);
+public record SocialChannelsResponse(bool Configured, IReadOnlyList<BufferChannel> Channels, IReadOnlyDictionary<string, int> Waiting, IReadOnlyDictionary<string, int> Held);
 
 [ApiController]
 [Route("api/social")]
@@ -23,8 +23,10 @@ public class SocialController(AppDbContext db, Buffer buffer, AuditLog audit, Ti
         var now = clock.GetUtcNow();
         var queued = await db.SocialPosts.Where(p => p.Status == SocialPostStatus.Scheduled && p.DueAt > now).Select(p => p.BufferIds ?? "").ToListAsync(ct);
         var waiting = SocialWriter.AllChannels.ToDictionary(c => c, c => queued.Count(ids => ids.Split(';').Any(i => i.StartsWith($"{c}="))));
-        if (!buffer.Configured) return Ok(new SocialChannelsResponse(false, [], waiting));
-        try { return Ok(new SocialChannelsResponse(true, await buffer.ChannelsAsync(ct), waiting)); }
+        var approved = await db.SocialPosts.Where(p => p.Status == SocialPostStatus.Approved).Select(p => p.Channels).ToListAsync(ct);
+        var held = SocialWriter.AllChannels.ToDictionary(c => c, c => approved.Count(ch => ch.Split(',').Contains(c)));
+        if (!buffer.Configured) return Ok(new SocialChannelsResponse(false, [], waiting, held));
+        try { return Ok(new SocialChannelsResponse(true, await buffer.ChannelsAsync(ct), waiting, held)); }
         catch (BufferException ex) { return Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway); }
     }
 

@@ -7,6 +7,7 @@ public enum SocialPostStatus
     Rejected,
     Posted,
     Failed,
+    Approved,
 }
 
 public enum PhotoConsent

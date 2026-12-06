@@ -33,11 +33,13 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public const int IdeaChars = 500;
     public static readonly string[] AllChannels = ["instagram", "tiktok", "facebook"];
     public static readonly string[] PhotoChannels = ["instagram", "tiktok"];
-    private static readonly (int Day, int Hour, string Channels)[] Week = [(1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook")];
+    public const int DefaultPerWeek = 7;
+    public static readonly int[] PerWeek = [5, 7];
+    private static readonly (int Day, int Hour, string Channels)[] Week = [(0, 19, "tiktok"), (1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook"), (6, 10, "instagram,facebook")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public const string About = "Forever Sky is a permanent jewelry studio in Delray Beach, Florida: custom-fit chains welded closed as bracelets, anklets, necklaces, rings and hand chains, at the studio, at events and at private parties.";
+    public const string About = "Forever Sky is a permanent jewelry studio serving Delray Beach and Boca Raton, Florida: custom-fit chains welded closed as bracelets, anklets, necklaces, rings and hand chains, at the studio, at events and at private parties. The owner is a mom and a software developer who is just starting out and shares her journey.";
 
     public const string JewelryRules = """
         - Never name, describe or quote a client unless the owner's idea gives that exact detail. "A client" is the most you say.
@@ -54,9 +56,9 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         - Use facts only from the numbered studio facts. Quote every price exactly as a fact gives it. Never invent prices, discounts, dates, places, events, chain names or offers.
         - When a post needs a fact you don't have, write [check: what the owner must fill in].
         {JewelryRules}
-        - Rotate these post types: an upcoming event, a new chain, a client stack (only when the owner's idea says the client agreed to the photo), an aftercare tip, booking a private party, gift cards. Use a type only when the studio facts or the owner's ideas give what it needs; otherwise pick another.
+        - Rotate these post types: the owner's journey (learning, practice, first pieces, starting a business as a mom), an upcoming event, a new chain, a client stack (only when the owner's idea says the client agreed to the photo), an aftercare tip, booking a private party, gift cards. Use a type only when the studio facts or the owner's ideas give what it needs; otherwise pick another. A journey post tells only what the owner's ideas say happened.
         - post_examples show topics and a style that work for permanent jewelry. Borrow the angle and tone, never their facts or wording.
-        - Instagram and Facebook: 40 to 110 words, warm and plain, at most 2 emojis, 3 to 6 hashtags on the last line, one of them local (such as #delraybeach).
+        - Instagram and Facebook: 40 to 110 words, warm and plain, at most 2 emojis, 3 to 6 hashtags on the last line, with #delraybeach and #bocaraton among them.
         - TikTok: a hook of at most 10 words on the first line, then 1 to 3 short lines, then 3 to 5 hashtags. Under 60 words in total.
         - Each post makes one clear point and ends with a simple call to action, such as booking, coming to an event or sending a message.
         - Posts in the same week cover different points. Use the owner's ideas first when they fit. Put the idea's number in "idea", or 0 when the post uses none.
@@ -123,8 +125,8 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         return new DateTimeOffset(local, StudioClock.Zone.GetUtcOffset(local)).ToUniversalTime();
     }
 
-    public static IReadOnlyList<SocialSlot> Slots(DateOnly week) =>
-        [.. Week.Select(s => new SocialSlot(Local(Monday(week).AddDays(s.Day), s.Hour), s.Channels))];
+    public static IReadOnlyList<SocialSlot> Slots(DateOnly week, int count = DefaultPerWeek) =>
+        [.. (count == 5 ? Week[1..6] : Week).Select(s => new SocialSlot(Local(Monday(week).AddDays(s.Day), s.Hour), s.Channels))];
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), StudioClock.Zone).DateTime);
 
@@ -135,14 +137,14 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         return [.. posts.Select(Response)];
     }
 
-    public async Task<IReadOnlyList<SocialPostResponse>> PlanWeekAsync(DateOnly week, string userId, CancellationToken ct)
+    public async Task<IReadOnlyList<SocialPostResponse>> PlanWeekAsync(DateOnly week, string userId, CancellationToken ct, int count = DefaultPerWeek)
     {
         await Gate.WaitAsync(ct);
         try
         {
             var existing = await WeekAsync(week, ct);
             if (existing.Count > 0) return existing;
-            var slots = Slots(week).Where(s => s.DueAt >= clock.GetUtcNow() + SocialPublisher.MinLead).ToList();
+            var slots = Slots(week, count).Where(s => s.DueAt >= clock.GetUtcNow() + SocialPublisher.MinLead).ToList();
             if (slots.Count == 0) throw new SocialException("This week is over. Plan next week.");
             await ai.EnsureAvailableAsync(ct);
             var ideas = await db.SocialIdeas.Where(i => i.UsedAt == null).OrderByDescending(i => i.CreatedAt).Take(Ideas).ToListAsync(ct);
@@ -421,6 +423,21 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         db.SocialIdeas.Remove(idea);
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<SocialPostResponse> CreateOwnAsync(string text, DateTimeOffset dueAt, IReadOnlyList<string> channels, string photoIdea, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (dueAt < now + SocialPublisher.MinLead) throw new SocialException("Pick a time at least 10 minutes from now.");
+        var post = new SocialPost
+        {
+            Id = Guid.NewGuid(), DueAt = dueAt.ToUniversalTime(), Channels = string.Join(',', AllChannels.Where(channels.Contains)), Status = SocialPostStatus.Draft,
+            PhotoIdea = Cut(photoIdea.Trim(), PhotoIdeaChars), CreatedAt = now, UpdatedAt = now,
+            Versions = [new SocialPostVersion { Number = 1, Text = Cut(text.Trim(), TextChars), ByOwner = true, CreatedAt = now }],
+        };
+        db.SocialPosts.Add(post);
+        await db.SaveChangesAsync(ct);
+        return Response(post);
     }
 
     public async Task<SocialPostResponse?> SaveOwnAsync(Guid id, string text, CancellationToken ct) =>

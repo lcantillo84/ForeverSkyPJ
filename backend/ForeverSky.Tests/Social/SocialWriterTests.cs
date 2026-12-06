@@ -49,7 +49,7 @@ public class SocialWriterTests
         }
     }
 
-    private static string Plan(int count = 5) => JsonSerializer.Serialize(new
+    private static string Plan(int count = 7) => JsonSerializer.Serialize(new
     {
         posts = Enumerable.Range(1, count).Select(i => new { text = $"Post {i}: silver bracelets are $75. #permanentjewelry", photoIdea = "A silver bracelet on a wrist in window light.", idea = i == 1 ? 1 : 0 }),
     });
@@ -84,9 +84,9 @@ public class SocialWriterTests
         Assert.Equal("CoolCrete ran cooler than the existing coating on every pilot day.\n\n#Contractors", SocialWriter.PostText(reply));
 
     [Fact]
-    public void Week_slots_are_tuesday_to_saturday_in_florida_time_with_tiktok_on_its_own()
+    public void Five_a_week_slots_are_tuesday_to_saturday_in_florida_time_with_tiktok_on_its_own()
     {
-        var slots = SocialWriter.Slots(new DateOnly(2026, 12, 2));
+        var slots = SocialWriter.Slots(new DateOnly(2026, 12, 2), 5);
 
         Assert.Equal(
             [new(2026, 12, 1, 17, 0, 0, TimeSpan.Zero), new(2026, 12, 3, 0, 0, 0, TimeSpan.Zero), new(2026, 12, 3, 17, 0, 0, TimeSpan.Zero),
@@ -96,9 +96,20 @@ public class SocialWriterTests
     }
 
     [Fact]
+    public void Seven_a_week_adds_a_monday_tiktok_and_a_sunday_morning_post()
+    {
+        var slots = SocialWriter.Slots(new DateOnly(2026, 12, 2));
+
+        Assert.Equal(7, slots.Count);
+        Assert.Equal((new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), "tiktok"), (slots[0].DueAt, slots[0].Channels));
+        Assert.Equal((new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero), "instagram,facebook"), (slots[6].DueAt, slots[6].Channels));
+        Assert.Equal(SocialWriter.Slots(new DateOnly(2026, 12, 2), 5), slots.Skip(1).Take(5));
+    }
+
+    [Fact]
     public async Task Planning_a_week_that_is_over_saves_nothing()
     {
-        _now = new DateTimeOffset(2026, 11, 29, 14, 0, 0, TimeSpan.Zero);
+        _now = new DateTimeOffset(2026, 11, 29, 16, 0, 0, TimeSpan.Zero);
         var (writer, model) = Writer(Plan());
 
         var ex = await Assert.ThrowsAsync<SocialException>(() => writer.PlanWeekAsync(new DateOnly(2026, 11, 23), "u1", default));
@@ -112,12 +123,12 @@ public class SocialWriterTests
     public async Task Planning_mid_week_writes_only_the_slots_still_ahead()
     {
         _now = new DateTimeOffset(2026, 11, 25, 14, 0, 0, TimeSpan.Zero);
-        var (writer, _) = Writer(Plan(4));
+        var (writer, _) = Writer(Plan(5));
 
         var posts = await writer.PlanWeekAsync(new DateOnly(2026, 11, 23), "u1", default);
 
         Assert.Equal(
-            [new(2026, 11, 26, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 26, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 28, 15, 0, 0, TimeSpan.Zero)],
+            [new(2026, 11, 26, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 26, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 28, 15, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 29, 15, 0, 0, TimeSpan.Zero)],
             posts.Select(p => p.DueAt));
     }
 
@@ -193,7 +204,7 @@ public class SocialWriterTests
     }
 
     [Fact]
-    public async Task Plan_writes_five_drafts_marks_the_used_idea_and_records_usage()
+    public async Task Plan_writes_seven_drafts_marks_the_used_idea_and_records_usage()
     {
         _db.SocialIdeas.Add(new SocialIdea { Id = Guid.NewGuid(), Text = "Show the July pilot wall", CreatedAt = Now });
         await _db.SaveChangesAsync();
@@ -201,10 +212,10 @@ public class SocialWriterTests
 
         var posts = await writer.PlanWeekAsync(Week, "u1", default);
 
-        Assert.Equal(5, posts.Count);
+        Assert.Equal(7, posts.Count);
         Assert.All(posts, p => Assert.Equal("Draft", p.Status));
-        Assert.Equal(["instagram", "facebook"], posts[0].Channels);
-        Assert.Equal(["tiktok"], posts[1].Channels);
+        Assert.Equal(["tiktok"], posts[0].Channels);
+        Assert.Equal(["instagram", "facebook"], posts[1].Channels);
         Assert.NotNull((await _db.SocialIdeas.SingleAsync()).UsedAt);
         Assert.Equal("social-plan", (await _db.AiUsage.SingleAsync()).Feature);
         var request = model.Requests.Single();
@@ -249,7 +260,7 @@ public class SocialWriterTests
         foreach (var prompt in new[] { SocialWriter.PlanPrompt, SocialWriter.RevisePrompt, SocialWriter.IdeasPrompt })
         {
             Assert.Contains("You are Sky, the owner's assistant at Forever Sky.", prompt);
-            Assert.Contains("Delray Beach, Florida", prompt);
+            Assert.Contains("Delray Beach and Boca Raton, Florida", prompt);
             Assert.Contains("Never call it \"solid gold\"", prompt);
             Assert.Contains("hypoallergenic, never tarnishes", prompt);
             Assert.Contains("No medical or health claims", prompt);
@@ -271,9 +282,9 @@ public class SocialWriterTests
         await writer.PlanWeekAsync(Week, "u1", default);
         var again = await writer.PlanWeekAsync(Week.AddDays(3), "u1", default);
 
-        Assert.Equal(5, again.Count);
+        Assert.Equal(7, again.Count);
         Assert.Single(model.Requests);
-        Assert.Equal(5, await _db.SocialPosts.CountAsync());
+        Assert.Equal(7, await _db.SocialPosts.CountAsync());
     }
 
     [Fact]
@@ -404,6 +415,42 @@ public class SocialWriterTests
 
         Assert.Equal(["tiktok", "facebook"], result!.Channels);
         await Assert.ThrowsAsync<SocialException>(() => writer.ScheduleAsync(post.Id, Now.AddHours(-1), ["tiktok"], default));
+    }
+
+    [Fact]
+    public async Task Plan_can_write_five_posts_for_a_quieter_week()
+    {
+        var (writer, _) = Writer(Plan(5));
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default, 5);
+
+        Assert.Equal(5, posts.Count);
+        Assert.Equal(["instagram", "facebook"], posts[0].Channels);
+    }
+
+    [Fact]
+    public async Task Own_post_keeps_the_owners_exact_words_as_a_draft()
+    {
+        var (writer, model) = Writer();
+
+        var post = await writer.CreateOwnAsync("  The first two of many ✦\n\n#permanentjewelry #bocaraton  ", Now.AddDays(1), ["facebook", "instagram"], "My two new anklets", default);
+
+        Assert.Equal(("Draft", true, 1), (post.Status, post.ByOwner, post.Version));
+        Assert.Equal("The first two of many ✦\n\n#permanentjewelry #bocaraton", post.Text);
+        Assert.Equal(["instagram", "facebook"], post.Channels);
+        Assert.Equal("My two new anklets", (await _db.SocialPosts.SingleAsync()).PhotoIdea);
+        Assert.Empty(model.Requests);
+    }
+
+    [Fact]
+    public async Task Own_post_needs_ten_minutes_of_lead_time()
+    {
+        var (writer, _) = Writer();
+
+        var ex = await Assert.ThrowsAsync<SocialException>(() => writer.CreateOwnAsync("Hi", Now.AddMinutes(9), ["facebook"], "", default));
+
+        Assert.Equal("Pick a time at least 10 minutes from now.", ex.Message);
+        Assert.Empty(_db.SocialPosts);
     }
 
     [Fact]

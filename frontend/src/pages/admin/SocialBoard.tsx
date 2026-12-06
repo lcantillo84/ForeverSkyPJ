@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { SocialPost } from '../../api/social'
 import { useApprovePost, useMovePost, useSocialChannels } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
-import { aims, channelNames, dueLabel, etParts, guideStatus, slotIso, slotOf, slotOpen, slots, todayIso, weekDays } from '../../lib/social'
+import { aims, approvedNote, channelNames, dueLabel, etParts, guideStatus, slotIso, slotOf, slotOpen, slots, todayIso, weekDays } from '../../lib/social'
 
 const button = 'min-h-11 rounded-[10px] px-4 text-[15px] font-semibold disabled:opacity-60'
 const short: Record<string, string> = { instagram: 'IG', tiktok: 'TT', facebook: 'f' }
@@ -11,13 +11,14 @@ const chColor: Record<string, string> = { instagram: 'bg-[#fdeaf3] text-[#9d174d
 const tone = { ok: 'bg-[#e3f4ea] text-[#0f5132]', low: 'bg-[#fff4d6] text-[#5c3b00]', warn: 'bg-[#fff1e6] text-[#7c2d12]' }
 const look: Record<SocialPost['status'], { label: string; chip: string; tag: string }> = {
   Draft: { label: 'Needs your OK', chip: 'bg-[#fff4d6] border-[#e0a800] cursor-grab', tag: 'bg-[#ffe08a] text-[#5c3b00]' },
-  Scheduled: { label: 'Approved', chip: 'bg-[#e3f4ea] border-[#1f8a4c] cursor-grab', tag: 'bg-[#1f8a4c] text-white' },
+  Approved: { label: 'Approved · waiting', chip: 'bg-[#f1f7ee] border-[#6b9b4f] cursor-grab', tag: 'bg-[#4d7a35] text-white' },
+  Scheduled: { label: 'In Buffer', chip: 'bg-[#e3f4ea] border-[#1f8a4c] cursor-grab', tag: 'bg-[#1f8a4c] text-white' },
   Posted: { label: 'Posted', chip: 'bg-stone-100 border-stone-400 text-stone-700 cursor-not-allowed', tag: 'bg-stone-600 text-white' },
   Failed: { label: 'Failed', chip: 'bg-[#fbe7ee] border-[#8f1d3f] text-stone-700 cursor-not-allowed', tag: 'bg-[#8f1d3f] text-white' },
   Rejected: { label: 'Rejected', chip: '', tag: '' },
 }
-const legend = [['Needs your OK', 'bg-[#fff4d6] border-[#e0a800]'], ['Approved · Buffer posts it', 'bg-[#e3f4ea] border-[#1f8a4c]'], ['Posted · locked', 'bg-stone-100 border-stone-400']]
-const canMove = (p: SocialPost) => p.status === 'Draft' || p.status === 'Scheduled'
+const legend = [['Needs your OK', 'bg-[#fff4d6] border-[#e0a800]'], ['Approved · waiting for a Buffer spot', 'bg-[#f1f7ee] border-[#6b9b4f]'], ['In Buffer · posts on time', 'bg-[#e3f4ea] border-[#1f8a4c]'], ['Posted · locked', 'bg-stone-100 border-stone-400']]
+const canMove = (p: SocialPost) => p.status === 'Draft' || p.status === 'Approved' || p.status === 'Scheduled'
 const dayName = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts })
 const timeName = (hour: number) => `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`
 
@@ -28,7 +29,8 @@ function Guide({ posts }: { posts: SocialPost[] }) {
       {aims.map((a) => {
         const planned = posts.filter((p) => p.status !== 'Failed' && p.channels.includes(a.channel)).length
         const waiting = data?.waiting?.[a.channel] ?? 0
-        const status = guideStatus(planned, a, waiting)
+        const held = data?.held?.[a.channel] ?? 0
+        const status = guideStatus(planned, a, held)
         return (
           <div key={a.channel} className="flex flex-col gap-1.5 rounded-[14px] border border-line bg-white px-4 py-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -37,7 +39,7 @@ function Guide({ posts }: { posts: SocialPost[] }) {
             </div>
             <span className="text-sm text-stone-700"><strong>Aim:</strong> {a.aim}</span>
             <span className="text-sm text-stone-700"><strong>Best time:</strong> {a.best}</span>
-            <span className="text-[13px] text-stone-500">This week: {planned} planned · Approved and waiting in Buffer: {waiting} / 10 max</span>
+            <span className="text-[13px] text-stone-500">This week: {planned} planned · In Buffer: {waiting} · Waiting in the app: {held}</span>
           </div>
         )
       })}
@@ -77,13 +79,13 @@ export function Board({ week, posts }: { week: string; posts: SocialPost[] }) {
     if (!slotOpen(day, slot)) { setMsg({ text: 'That time has passed or is less than 10 minutes away. Pick a later spot.', error: true }); return }
     setMsg({ text: 'Moving…' })
     move.mutate({ id: p.id, dueAt: slotIso(day, slot) }, {
-      onSuccess: (r) => { setSelected(null); setMsg({ text: `Moved to ${dueLabel(r.dueAt)}. ${r.status === 'Scheduled' ? 'Buffer was updated.' : 'Still needs your OK.'}` }) },
+      onSuccess: (r) => { setSelected(null); setMsg({ text: `Moved to ${dueLabel(r.dueAt)}. ${r.status === 'Scheduled' ? 'Buffer was updated.' : r.status === 'Approved' ? 'Still approved.' : 'Still needs your OK.'}` }) },
       onError: fail,
     })
   }
 
   const doApprove = (p: SocialPost) => approve.mutate(p.id, {
-    onSuccess: (r) => { setSelected(null); setMsg({ text: [`Approved. Buffer will post it on ${dueLabel(r.post.dueAt)}.`, ...r.skipped].join(' ') }) },
+    onSuccess: (r) => { setSelected(null); setMsg({ text: approvedNote(r), error: Boolean(r.error) }) },
     onError: fail,
   })
 
@@ -157,7 +159,7 @@ export function Board({ week, posts }: { week: string; posts: SocialPost[] }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to={`/admin/social/posts/${sel.id}`} className={`${button} flex items-center border border-line bg-white text-brand-gold no-underline`}>Fine-tune with Sky →</Link>
-            {sel.status === 'Draft' && <button type="button" disabled={approve.isPending} onClick={() => doApprove(sel)} className={`${button} bg-[#1f8a4c] text-white`}>{approve.isPending ? 'Scheduling…' : '✓ Approve'}</button>}
+            {sel.status === 'Draft' && <button type="button" disabled={approve.isPending || !sel.photoId} title={sel.photoId ? undefined : 'Add a photo first'} onClick={() => doApprove(sel)} className={`${button} bg-[#1f8a4c] text-white`}>{approve.isPending ? 'Approving…' : sel.photoId ? '✓ Approve' : 'Add a photo first'}</button>}
             <button type="button" onClick={() => { setSelected(null); setMsg(null) }} className={`${button} border border-line bg-white text-stone-900`}>Done</button>
           </div>
         </section>

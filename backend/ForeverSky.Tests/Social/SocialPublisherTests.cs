@@ -50,13 +50,13 @@ public class SocialPublisherTests
             Task.FromResult<IReadOnlyList<StudioFactHit>>([new("Prices · Silver tier prices", "Silver: Bracelet $75, Anklet $95, Ring $50, Necklace $130, Hand chain $140.")]);
     }
 
-    private (SocialPublisher Publisher, SocialWriter Writer) Make(bool bufferKey = true)
+    private (SocialPublisher Publisher, SocialWriter Writer) Make(bool bufferKey = true, string site = "https://foreversky.test")
     {
         var clock = new Clock(() => _now);
         var llm = Options.Create(new LlmOptions { ApiKey = "test-key" });
         var ai = new AssistantService(_model, llm, _db, new ServiceCollection().BuildServiceProvider(), clock);
         var writer = new SocialWriter(_db, _model, ai, new FakeLibrary(_db), llm, clock, NullLogger<SocialWriter>.Instance);
-        var buffer = new Buffer(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = bufferKey ? $"key-{Guid.NewGuid()}" : "", PublicBaseUrl = "https://foreversky.test" }));
+        var buffer = new Buffer(new HttpClient(_api), Options.Create(new BufferOptions { ApiKey = bufferKey ? $"key-{Guid.NewGuid()}" : "", PublicBaseUrl = site }));
         return (new SocialPublisher(_db, buffer, writer, llm, clock, NullLogger<SocialPublisher>.Instance), writer);
     }
 
@@ -82,24 +82,26 @@ public class SocialPublisherTests
 
         var result = await Make().Publisher.ApproveAsync(post.Id, default);
 
-        Assert.Equal("Scheduled", result!.Post.Status);
-        Assert.Empty(result.Skipped);
+        Assert.Equal("Scheduled", result!.Status);
         var creates = _api.Queries.Where(q => q.Contains("createPost")).ToList();
         Assert.Equal(2, creates.Count);
         Assert.All(creates, q => Assert.Contains($"/api/social/photos/{photo}", q));
         Assert.Equal("tiktok=b-ch-tt;facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
     }
 
-    [Fact]
-    public async Task Instagram_without_a_photo_is_skipped_with_a_reason()
+    [Theory]
+    [InlineData("instagram,facebook")]
+    [InlineData("tiktok,facebook")]
+    [InlineData("facebook")]
+    public async Task A_post_without_a_photo_is_never_approved_not_even_as_text_only_facebook(string channels)
     {
-        var post = await AddPost("instagram,facebook");
+        var post = await AddPost(channels);
 
-        var result = await Make().Publisher.ApproveAsync(post.Id, default);
+        var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
 
-        Assert.Contains("Instagram", Assert.Single(result!.Skipped));
-        Assert.Contains("ch-fb", Assert.Single(_api.Queries, q => q.Contains("createPost")));
-        Assert.Equal("facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
+        Assert.Equal("Add a photo first. Every post needs one.", ex.Message);
+        Assert.Empty(_api.Queries);
+        Assert.Equal(SocialPostStatus.Draft, (await _db.SocialPosts.SingleAsync()).Status);
     }
 
     [Fact]
@@ -141,18 +143,7 @@ public class SocialPublisherTests
 
         var result = await Make().Publisher.ApproveAsync(post.Id, default);
 
-        Assert.Equal("Scheduled", result!.Post.Status);
-    }
-
-    [Fact]
-    public async Task TikTok_without_a_photo_is_skipped_with_a_reason()
-    {
-        var post = await AddPost("tiktok,facebook");
-
-        var result = await Make().Publisher.ApproveAsync(post.Id, default);
-
-        Assert.Equal("TikTok was skipped because it needs a photo.", Assert.Single(result!.Skipped));
-        Assert.Equal("facebook=b-ch-fb", (await _db.SocialPosts.SingleAsync()).BufferIds);
+        Assert.Equal("Scheduled", result!.Status);
     }
 
     [Fact]
@@ -213,31 +204,130 @@ public class SocialPublisherTests
     }
 
     [Fact]
-    public async Task A_partial_failure_deletes_what_was_created_and_keeps_the_draft()
+    public async Task A_partial_failure_deletes_what_was_created_and_keeps_the_post_approved_to_try_again()
     {
         var post = await AddPost(photo: Guid.NewGuid());
         _api.FailChannel = "ch-fb";
 
-        var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
+        var result = await Make().Publisher.ApproveAsync(post.Id, default);
 
-        Assert.Equal("Facebook: Channel is disconnected. Nothing was scheduled.", ex.Message);
+        Assert.Equal("Facebook: Channel is disconnected. It stays approved and tries again within the hour.", result!.Error);
         Assert.Contains("deletePost(input: { id: \"b-ch-tt\" })", Assert.Single(_api.Queries, q => q.Contains("deletePost")));
         var saved = await _db.SocialPosts.SingleAsync();
-        Assert.Equal(SocialPostStatus.Draft, saved.Status);
+        Assert.Equal(SocialPostStatus.Approved, saved.Status);
         Assert.Null(saved.BufferIds);
     }
 
     [Fact]
-    public async Task A_disconnected_channel_stops_approval_before_anything_is_created()
+    public async Task A_disconnected_channel_holds_the_post_before_anything_is_created()
     {
-        var post = await AddPost("tiktok,facebook");
+        var post = await AddPost("tiktok,facebook", photo: Guid.NewGuid());
         _api.DisconnectedFacebook = true;
 
-        var ex = await Assert.ThrowsAsync<SocialException>(() => Make().Publisher.ApproveAsync(post.Id, default));
+        var result = await Make().Publisher.ApproveAsync(post.Id, default);
 
-        Assert.Contains("Facebook is not connected", ex.Message);
+        Assert.Equal("Approved", result!.Status);
+        Assert.StartsWith("Facebook is not connected in Buffer.", result.Error);
         Assert.DoesNotContain(_api.Queries, q => q.Contains("createPost"));
     }
+
+    [Fact]
+    public async Task Approve_holds_the_post_in_the_app_while_buffer_has_no_free_spot()
+    {
+        var post = await AddPost("tiktok,facebook", photo: Guid.NewGuid());
+        _api.Waiting = Waiting(("ch-fb", SocialPublisher.MaxWaiting));
+
+        var result = await Make().Publisher.ApproveAsync(post.Id, default);
+
+        Assert.Equal(("Approved", null), (result!.Status, result.Error));
+        Assert.DoesNotContain(_api.Queries, q => q.Contains("createPost"));
+    }
+
+    [Fact]
+    public async Task Approve_week_sends_what_fits_holds_the_rest_and_lists_what_needs_fixing()
+    {
+        _api.Waiting = Waiting(("ch-fb", SocialPublisher.MaxWaiting - 1));
+        var first = await AddPost("facebook", text: "Practice welds all afternoon while the babies napped. #permanentjewelry", due: _now.AddDays(1), photo: Guid.NewGuid());
+        var second = await AddPost("facebook", text: "Meet my welder: a tiny spark and no clasp. #permanentjewelry #bocaraton", due: _now.AddDays(2), photo: Guid.NewGuid());
+        await AddPost("instagram,facebook", text: "The first two of many anklets. #permanentjewelry", due: _now.AddDays(1).AddHours(2));
+        await AddPost("facebook", text: "Gold or silver for my first chain? #permanentjewelry", due: _now.AddDays(8), photo: Guid.NewGuid());
+
+        var result = await Make().Publisher.ApproveWeekAsync(DateOnly.FromDateTime(_now.Date), default);
+
+        Assert.Equal((2, 1), (result.Approved, result.Sent));
+        Assert.Equal("Fri Dec 4: Add a photo first. Every post needs one.", Assert.Single(result.Problems));
+        Assert.Equal(SocialPostStatus.Scheduled, (await _db.SocialPosts.SingleAsync(p => p.Id == first.Id)).Status);
+        Assert.Equal(SocialPostStatus.Approved, (await _db.SocialPosts.SingleAsync(p => p.Id == second.Id)).Status);
+        Assert.Single(_api.Queries, q => q.Contains("createPost"));
+    }
+
+    [Fact]
+    public async Task The_timer_sends_held_posts_in_time_order_once_spots_open()
+    {
+        var later = await AddPost("facebook", SocialPostStatus.Approved, due: _now.AddDays(3), photo: Guid.NewGuid());
+        var sooner = await AddPost("facebook", SocialPostStatus.Approved, due: _now.AddDays(2), photo: Guid.NewGuid());
+        _api.Waiting = Waiting(("ch-fb", SocialPublisher.MaxWaiting - 1));
+
+        await Make().Publisher.TickAsync(default);
+
+        Assert.Equal(SocialPostStatus.Scheduled, (await _db.SocialPosts.SingleAsync(p => p.Id == sooner.Id)).Status);
+        Assert.Equal(SocialPostStatus.Approved, (await _db.SocialPosts.SingleAsync(p => p.Id == later.Id)).Status);
+
+        _api.Waiting = Waiting(("ch-fb", 3));
+        await Make().Publisher.TickAsync(default);
+
+        Assert.Equal(SocialPostStatus.Scheduled, (await _db.SocialPosts.SingleAsync(p => p.Id == later.Id)).Status);
+        Assert.Equal(2, _api.Queries.Count(q => q.Contains("createPost")));
+    }
+
+    [Fact]
+    public async Task A_held_post_that_misses_its_time_goes_back_to_draft_with_the_reason()
+    {
+        var post = await AddPost("facebook", SocialPostStatus.Approved, due: _now.AddMinutes(5), photo: Guid.NewGuid());
+
+        await Make().Publisher.TickAsync(default);
+
+        var saved = await _db.SocialPosts.SingleAsync();
+        Assert.Equal((SocialPostStatus.Draft, SocialPublisher.Missed), (saved.Status, saved.Error));
+        Assert.DoesNotContain(_api.Queries, q => q.Contains("createPost"));
+    }
+
+    [Fact]
+    public async Task Before_the_site_is_live_an_approved_post_waits_with_the_reason()
+    {
+        var post = await AddPost("instagram,facebook", photo: Guid.NewGuid());
+
+        var result = await Make(site: "").Publisher.ApproveAsync(post.Id, default);
+
+        Assert.Equal("Approved", result!.Status);
+        Assert.StartsWith("Photo posts work once the site is live", result.Error);
+        Assert.DoesNotContain(_api.Queries, q => q.Contains("createPost"));
+    }
+
+    [Fact]
+    public async Task Cancel_an_approved_post_that_is_still_in_the_app_never_calls_buffer()
+    {
+        var post = await AddPost(status: SocialPostStatus.Approved, photo: Guid.NewGuid());
+
+        var result = await Make().Publisher.CancelAsync(post.Id, default);
+
+        Assert.Equal("Draft", result!.Status);
+        Assert.Empty(_api.Queries);
+    }
+
+    [Fact]
+    public async Task Move_an_approved_post_that_is_still_in_the_app_changes_only_its_time()
+    {
+        var post = await AddPost(status: SocialPostStatus.Approved, photo: Guid.NewGuid());
+
+        var moved = await Make().Publisher.MoveAsync(post.Id, _now.AddDays(2), default);
+
+        Assert.Equal((_now.AddDays(2), "Approved"), (moved!.DueAt, moved.Status));
+        Assert.Empty(_api.Queries);
+    }
+
+    private static string Waiting(params (string Channel, int Count)[] counts) =>
+        "{\"data\":{\"posts\":{\"edges\":[" + string.Join(",", counts.SelectMany(c => Enumerable.Range(0, c.Count).Select(i => $"{{\"node\":{{\"id\":\"{c.Channel}-{i}\",\"channelId\":\"{c.Channel}\"}}}}"))) + "]}}}";
 
     [Fact]
     public async Task Cancel_deletes_every_buffer_post_and_returns_to_draft()
@@ -362,8 +452,8 @@ public class SocialPublisherTests
 
         Assert.Single(_model.Requests);
         var posts = await _db.SocialPosts.OrderBy(p => p.DueAt).ToListAsync();
-        Assert.Equal(5, posts.Count);
-        Assert.Equal(new DateTimeOffset(2026, 12, 8, 17, 0, 0, TimeSpan.Zero), posts[0].DueAt);
+        Assert.Equal(7, posts.Count);
+        Assert.Equal(new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero), posts[0].DueAt);
         Assert.Equal(SocialPublisher.TimerUser, (await _db.AiUsage.SingleAsync()).UserId);
     }
 
@@ -547,6 +637,7 @@ public class SocialPublisherTests
         public bool DisconnectedFacebook { get; set; }
         public Dictionary<string, int> EditsAllowed { get; } = [];
         public string Metrics { get; set; } = """{"data":{"posts":{"edges":[]}}}""";
+        public string Waiting { get; set; } = """{"data":{"posts":{"edges":[]}}}""";
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -564,6 +655,7 @@ public class SocialPublisherTests
                 _ when q.Contains("deletePost") => FailDelete is { } id && q.Contains($"\"{id}\"")
                     ? """{"data":{"deletePost":{"message":"Post already sent"}}}"""
                     : """{"data":{"deletePost":{"id":"x"}}}""",
+                _ when q.Contains("posts(") && q.Contains("[scheduled]") => Waiting,
                 _ when q.Contains("posts(") => Metrics,
                 _ => $$$"""{"data":{"post":{{{Statuses.GetValueOrDefault(Between(q, "id: \""), "null")}}}}}""",
             };

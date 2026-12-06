@@ -11,12 +11,31 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ForeverSky.Api.Social;
 
 public record SocialIdeaRequest(string Text);
-public record SocialPlanRequest(DateOnly Week);
+public record SocialPlanRequest(DateOnly Week, int? Count = null);
+public record SocialWeekRequest(DateOnly Week);
+public record SocialOwnPostRequest(string Text, DateTimeOffset DueAt, IReadOnlyList<string> Channels, string? PhotoIdea);
 public record SocialReviseRequest(string Instruction);
 public record SocialVersionRequest(string Text);
 public record SocialScheduleRequest(DateTimeOffset DueAt, IReadOnlyList<string> Channels);
 public record SocialRejectRequest(string Reason);
 public record SocialMoveRequest(DateTimeOffset DueAt);
+
+public class SocialPlanRequestValidator : AbstractValidator<SocialPlanRequest>
+{
+    public SocialPlanRequestValidator() =>
+        RuleFor(r => r.Count).Must(c => c is null || SocialWriter.PerWeek.Contains(c.Value)).WithMessage("Pick 5 or 7 posts a week.");
+}
+
+public class SocialOwnPostRequestValidator : AbstractValidator<SocialOwnPostRequest>
+{
+    public SocialOwnPostRequestValidator()
+    {
+        RuleFor(r => r.Text).NotEmpty().MaximumLength(SocialWriter.TextChars);
+        RuleFor(r => r.DueAt).NotEmpty();
+        RuleFor(r => r.Channels).NotEmpty().Must(c => c.All(SocialWriter.AllChannels.Contains)).WithMessage("Pick Instagram, TikTok or Facebook.");
+        RuleFor(r => r.PhotoIdea).MaximumLength(SocialWriter.PhotoIdeaChars);
+    }
+}
 
 public class SocialMoveRequestValidator : AbstractValidator<SocialMoveRequest>
 {
@@ -90,9 +109,23 @@ public class SocialPostsController(SocialWriter writer, SocialPublisher publishe
     [EnableRateLimiting(SecurityExtensions.AssistantRateLimit)]
     public Task<IActionResult> Plan(SocialPlanRequest request, CancellationToken ct) => Run(async () =>
     {
-        var posts = await writer.PlanWeekAsync(request.Week, UserId, ct);
+        var posts = await writer.PlanWeekAsync(request.Week, UserId, ct, request.Count ?? SocialWriter.DefaultPerWeek);
         await audit.RecordAsync("Sky planned the week's posts", $"{SocialWriter.Monday(request.Week):yyyy-MM-dd}");
         return Ok(posts);
+    }, ct);
+
+    [HttpPost("posts")]
+    [Authorize(Policy = Permissions.AiUse)]
+    public Task<IActionResult> AddOwn(SocialOwnPostRequest request, CancellationToken ct) => Run(async () =>
+        await Done(await writer.CreateOwnAsync(request.Text, request.DueAt, request.Channels, request.PhotoIdea ?? "", ct), "Added your own social post"), ct);
+
+    [HttpPost("posts/approve-week")]
+    [Authorize(Policy = Permissions.AiUse)]
+    public Task<IActionResult> ApproveWeek(SocialWeekRequest request, CancellationToken ct) => Run(async () =>
+    {
+        var result = await publisher.ApproveWeekAsync(request.Week, ct);
+        await audit.RecordAsync("Approved the week's social posts", $"{SocialWriter.Monday(request.Week):yyyy-MM-dd} approved {result.Approved}, sent {result.Sent}");
+        return Ok(result);
     }, ct);
 
     [HttpGet("posts/{id:guid}")]
@@ -129,15 +162,15 @@ public class SocialPostsController(SocialWriter writer, SocialPublisher publishe
     [Authorize(Policy = Permissions.AiUse)]
     public Task<IActionResult> Approve(Guid id, CancellationToken ct) => Run(async () =>
     {
-        if (await publisher.ApproveAsync(id, ct) is not { } result) return NotFound();
-        await audit.RecordAsync("Approved a social post for Buffer", $"{id} {string.Join(',', result.Post.Channels)} {result.Post.DueAt:u}");
-        return Ok(result);
+        if (await publisher.ApproveAsync(id, ct) is not { } post) return NotFound();
+        await audit.RecordAsync("Approved a social post for Buffer", $"{id} {string.Join(',', post.Channels)} {post.DueAt:u} {post.Status}");
+        return Ok(post);
     }, ct);
 
     [HttpPost("posts/{id:guid}/cancel")]
     [Authorize(Policy = Permissions.AiUse)]
     public Task<IActionResult> Cancel(Guid id, CancellationToken ct) => Run(async () =>
-        await publisher.CancelAsync(id, ct) is { } post ? await Done(post, "Cancelled a scheduled social post") : NotFound(), ct);
+        await publisher.CancelAsync(id, ct) is { } post ? await Done(post, "Cancelled an approved social post") : NotFound(), ct);
 
     [HttpPost("posts/{id:guid}/reject")]
     [Authorize(Policy = Permissions.AiUse)]

@@ -12,7 +12,7 @@ export const textLimits = { text: 2200 }
 export const rejectReasons = ['Too salesy', 'Wrong topic', 'Not accurate', 'Too long', 'Boring']
 
 export const statusLabel = (status: SocialStatus) =>
-  ({ Draft: 'Needs your OK', Scheduled: 'Scheduled', Rejected: 'Rejected', Posted: 'Posted', Failed: 'Failed' })[status]
+  ({ Draft: 'Needs your OK', Approved: 'Approved · waiting', Scheduled: 'In Buffer', Rejected: 'Rejected', Posted: 'Posted', Failed: 'Failed' })[status]
 
 export const statsParts = (s: SocialStats) =>
   ([['Likes', s.reactions], ['Comments', s.comments], ['Shares', s.shares], ['Times seen', s.impressions], ['People reached', s.reach]] as const).map(([label, n]) => ({ label, value: n === null ? '–' : n.toLocaleString('en-US') }))
@@ -77,7 +77,21 @@ export async function resizePhoto(file: File) {
 }
 
 export function stepIndex(status: SocialStatus) {
-  return status === 'Posted' ? 5 : status === 'Scheduled' ? 4 : 3
+  return status === 'Posted' ? 5 : status === 'Scheduled' || status === 'Approved' ? 4 : 3
+}
+
+export const perWeekOptions = [7, 5]
+
+export function approvedNote(post: Pick<SocialPost, 'status' | 'dueAt' | 'error'>) {
+  if (post.status === 'Scheduled') return `In Buffer. It posts ${dueLabel(post.dueAt)}.`
+  if (post.status !== 'Approved') return ''
+  return post.error ? `Approved, but not in Buffer yet: ${post.error}` : 'Approved. The app keeps it and sends it to Buffer as soon as a spot opens (Buffer\'s free plan holds 10 per channel).'
+}
+
+export function weekResult(r: { approved: number; sent: number; problems: string[] }) {
+  const parts = [r.approved === 0 ? 'Nothing was approved.' : `Approved ${r.approved}. ${r.sent} went to Buffer${r.approved > r.sent ? `, ${r.approved - r.sent} wait${r.approved - r.sent === 1 ? 's' : ''} in the app for a free spot` : ''}.`]
+  if (r.problems.length > 0) parts.push(`Still need you: ${r.problems.join(' ')}`)
+  return parts.join(' ')
 }
 
 type VersionInfo = { number: number; byOwner: boolean; instruction: string | null }
@@ -112,9 +126,9 @@ export const weekDays = (week: string) => Array.from({ length: 7 }, (_, i) => ne
 export type Aim = { channel: string; aim: string; best: string; min: number; max: number }
 
 export const aims: Aim[] = [
-  { channel: 'instagram', aim: '3 posts a week, each with a photo', best: 'Tue and Thu around noon, Sat morning', min: 3, max: 5 },
-  { channel: 'tiktok', aim: '2 posts a week, each with a photo', best: 'Wed and Fri evening', min: 2, max: 4 },
-  { channel: 'facebook', aim: '3 posts a week', best: 'Same time as Instagram', min: 3, max: 5 },
+  { channel: 'instagram', aim: '3–4 posts a week, each with a photo', best: 'Tue and Thu around noon, Sat and Sun morning', min: 3, max: 5 },
+  { channel: 'tiktok', aim: '2–3 posts a week, each with a photo', best: 'Mon, Wed and Fri evening', min: 2, max: 4 },
+  { channel: 'facebook', aim: '3–4 posts a week, each with a photo', best: 'Same time as Instagram', min: 3, max: 5 },
 ]
 
 export const wordCount = (text: string) => text.replace(/#\w+/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
@@ -127,8 +141,8 @@ export function lengthNote(channels: string[], text: string) {
   return ''
 }
 
-export function guideStatus(planned: number, aim: Aim, waiting: number) {
-  if (waiting >= 8) return { text: 'Buffer almost full', tone: 'warn' as const }
+export function guideStatus(planned: number, aim: Aim, held: number) {
+  if (held > 0) return { text: `${held} waiting for a Buffer spot`, tone: 'ok' as const }
   if (planned < aim.min) return { text: `Add ${aim.min - planned} more`, tone: 'low' as const }
   if (planned > aim.max) return { text: 'More than needed', tone: 'low' as const }
   return { text: 'On track', tone: 'ok' as const }

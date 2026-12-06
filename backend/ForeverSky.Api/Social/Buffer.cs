@@ -96,6 +96,16 @@ public class Buffer(HttpClient http, IOptions<BufferOptions> options)
                 : new Dictionary<string, double>()))];
     }
 
+    public async Task<IReadOnlyDictionary<string, int>> WaitingAsync(CancellationToken ct)
+    {
+        var org = await OrganizationAsync(ct);
+        using var doc = await SendAsync($"query {{ posts(first: 100, input: {{ organizationId: {Str(org)} filter: {{ status: [scheduled] }} }}) {{ edges {{ node {{ id channelId }} }} }} }}", true, ct);
+        if (!doc.RootElement.GetProperty("data").TryGetProperty("posts", out var posts) || !posts.TryGetProperty("edges", out var edges) || edges.ValueKind != JsonValueKind.Array)
+            throw new BufferException("Buffer sent an answer we could not read.");
+        return edges.EnumerateArray().Select(e => Text(e.GetProperty("node"), "channelId")).Where(id => id.Length > 0)
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+    }
+
     private async Task<string> OrganizationAsync(CancellationToken ct)
     {
         if (Organizations.TryGetValue(_o.ApiKey, out var cached)) return cached;

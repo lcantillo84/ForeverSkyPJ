@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { photoUrl, type PhotoConsent, type SocialPost, type SocialPostDetail } from '../../api/social'
-import { useApprovePost, useRevisePost, useSaveVersion, useSchedulePost, useSocialPost, useUndoVersion, useUploadPhoto } from '../../hooks/useSocial'
+import { PostMaker } from '../../components/PostMaker'
+import { useApprovePost, useCancelPost, useRevisePost, useSaveVersion, useSchedulePost, useSocialPost, useUndoVersion, useUploadPhoto } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
-import { allChannels, askedSky, channelNames, consentLabels, etParts, etToIso, lengthNote, photoChannels, quickAsks, resizePhoto, statusLabel, stepIndex, textLimits, versionBy, versionLine } from '../../lib/social'
+import { allChannels, approvedNote, askedSky, channelNames, consentLabels, etParts, etToIso, lengthNote, quickAsks, resizePhoto, statusLabel, stepIndex, textLimits, versionBy, versionLine } from '../../lib/social'
 import { Accounts } from './SocialPage'
 
 const steps = ['Idea', "Sky's draft", 'Fine-tune', 'Approve & schedule', 'Posted']
@@ -111,9 +112,15 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
   const upload = useUploadPhoto()
   const [photoError, setPhotoError] = useState('')
   const [kind, setKind] = useState<PhotoConsent | null>(null)
+  const [making, setMaking] = useState(false)
   const draft = post.status === 'Draft'
   const text = post.text
-  const needsPhoto = post.channels.filter((c) => photoChannels.includes(c))
+
+  const onMade = (photo: Blob) => {
+    if (!kind) { setPhotoError('Choose what\'s in the photo first.'); return }
+    setPhotoError('')
+    upload.mutate({ id: post.id, photo, consent: kind }, { onSuccess: () => { setKind(null); setMaking(false) } })
+  }
 
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -155,12 +162,16 @@ function Preview({ post, consent }: { post: SocialPost; consent: PhotoConsent | 
                 </label>
               ))}
             </fieldset>
-            <label className={`${chip} flex w-fit items-center rounded-lg ${kind ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
-              {upload.isPending ? 'Uploading…' : post.photoId ? 'Change photo' : 'Add photo'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} disabled={upload.isPending || !kind} className="sr-only" />
-            </label>
+            <div className="flex flex-wrap gap-2">
+              <label className={`${chip} flex w-fit items-center rounded-lg ${kind ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                {upload.isPending ? 'Uploading…' : post.photoId ? 'Change photo' : 'Add photo'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} disabled={upload.isPending || !kind} className="sr-only" />
+              </label>
+              <button type="button" aria-expanded={making} onClick={() => setMaking(!making)} className={`${chip} rounded-lg`}>{making ? 'Close picture maker' : 'Make a picture with text'}</button>
+            </div>
             {!kind && <span className="text-xs text-stone-600">Choose what's in the photo first. A client photo needs their OK.</span>}
-            {!post.photoId && needsPhoto.length > 0 && <span className="text-xs text-stone-600">{needsPhoto.map((c) => channelNames[c]).join(' and ')} need{needsPhoto.length === 1 ? 's' : ''} a photo. Without one, {needsPhoto.length === 1 ? 'it is' : 'they are'} skipped.</span>}
+            {!post.photoId && <span className="text-xs text-stone-600">Every post needs a photo before you approve it.</span>}
+            {making && <div className="rounded-xl border border-line p-3"><PostMaker busy={upload.isPending} useLabel="Use on this post" onUse={onMade} /></div>}
             {(photoError || upload.isError) && <span role="alert" className="text-sm text-red-700">{photoError || errorMessage(upload.error)}</span>}
           </div>
         )}
@@ -177,6 +188,7 @@ function Schedule({ detail, approve }: { detail: SocialPostDetail; approve: Retu
   const [channels, setChannels] = useState(post.channels)
   const schedule = useSchedulePost()
   const blocked = detail.check.some((c) => c.kind !== 'OK')
+  const noPhoto = !post.photoId
   const changed = date !== start.date || time !== start.time || channels.join() !== post.channels.join()
   const busy = schedule.isPending || approve.isPending
   const toggle = (c: string) => setChannels(allChannels.filter((x) => (x === c ? !channels.includes(c) : channels.includes(x))))
@@ -199,13 +211,27 @@ function Schedule({ detail, approve }: { detail: SocialPostDetail; approve: Retu
       <div className="flex flex-wrap gap-3.5 text-sm">
         {allChannels.map((c) => <label key={c} className="flex items-center gap-1.5"><input type="checkbox" checked={channels.includes(c)} onChange={() => toggle(c)} />{channelNames[c]}</label>)}
       </div>
-      <button type="button" disabled={blocked || busy || channels.length === 0 || !date || !time} onClick={() => { onApprove().catch(() => undefined) }}
+      <button type="button" disabled={blocked || noPhoto || busy || channels.length === 0 || !date || !time} onClick={() => { onApprove().catch(() => undefined) }}
         className="min-h-11 rounded-[10px] bg-[#1f8a4c] px-4 text-[15px] font-semibold text-white hover:bg-[#166b3a] disabled:opacity-60">
-        {busy ? 'Scheduling…' : '✓ Approve & schedule'}
+        {busy ? 'Approving…' : '✓ Approve'}
       </button>
-      <span className="text-xs text-stone-600">{blocked ? 'Fix the fact check lines first.' : 'Buffer posts it at this time. You can cancel until then.'}</span>
+      <span className="text-xs text-stone-600">{blocked ? 'Fix the fact check lines first.' : noPhoto ? 'Add a photo first.' : 'The app sends it to Buffer for this time, a few at a time so you stay on the free plan. You can cancel until it posts.'}</span>
       {(schedule.isError || approve.isError) && <p role="alert" className="text-sm text-red-700">{errorMessage(schedule.error ?? approve.error)}</p>}
     </section>
+  )
+}
+
+function Locked({ post }: { post: SocialPost }) {
+  const cancel = useCancelPost()
+  const canCancel = post.status === 'Approved' || post.status === 'Scheduled'
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[15px] font-semibold text-stone-700">This post is {statusLabel(post.status).toLowerCase()}. {canCancel ? 'To change it, cancel it first. It goes back to a draft.' : 'Only a draft can be changed.'}</p>
+      {canCancel && <p className="text-sm text-stone-600">{approvedNote(post)}</p>}
+      {canCancel && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(post.id)} className={`${plain} w-fit`}>{cancel.isPending ? 'Cancelling…' : 'Cancel and edit'}</button>}
+      {post.status === 'Draft' && post.error && <p role="alert" className="text-sm text-red-700">{post.error}</p>}
+      {cancel.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(cancel.error)}</p>}
+    </div>
   )
 }
 
@@ -232,6 +258,7 @@ export function SocialPostPage() {
             <section aria-label="Work with Sky" className={`${panel} flex-[1_1_360px]`}>
               {data.post.status === 'Draft' ? (
                 <>
+                  {data.post.error && <p role="alert" className="rounded-lg bg-[#FBE7EE] p-3 text-sm text-[#8F1D3F]">{data.post.error}</p>}
                   <div role="tablist" aria-label="How to edit" className="flex gap-1 rounded-xl bg-brand-cream p-1">
                     {([['sky', '✨ Ask Sky'], ['own', '✎ Edit myself']] as const).map(([m, label]) => (
                       <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
@@ -241,16 +268,14 @@ export function SocialPostPage() {
                   {mode === 'sky' ? <AskSky detail={data} /> : <EditMyself key={data.post.version} post={data.post} />}
                 </>
               ) : (
-                <p className="text-[15px] font-semibold text-stone-700">This post is {statusLabel(data.post.status).toLowerCase()}. Only a draft can be changed.</p>
+                <Locked post={data.post} />
               )}
               <FactCheck detail={data} />
             </section>
             <section aria-label="Preview" className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
               <Preview post={data.post} consent={data.photoConsent} />
               {data.post.status === 'Draft' && <Schedule key={`${data.post.dueAt}${data.post.channels.join()}`} detail={data} approve={approve} />}
-              {approve.isSuccess && (
-                <p role="status" className="rounded-lg bg-[#E1F3E8] p-3 text-sm text-[#14532D]">Scheduled. Buffer posts it on time.{approve.data.skipped.length > 0 && ` ${approve.data.skipped.join(' ')}`}</p>
-              )}
+              {approve.isSuccess && <p role="status" className="rounded-lg bg-[#E1F3E8] p-3 text-sm text-[#14532D]">{approvedNote(approve.data)}</p>}
             </section>
           </div>
         </>

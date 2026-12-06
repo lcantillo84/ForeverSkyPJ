@@ -6,12 +6,14 @@ using Microsoft.Extensions.Options;
 
 namespace ForeverSky.Api.Social;
 
-public record SocialApproveResponse(SocialPostResponse Post, IReadOnlyList<string> Skipped);
+public record SocialApproveWeekResponse(int Approved, int Sent, IReadOnlyList<string> Problems);
 public record SocialPostedResponse(IReadOnlyList<SocialPostResponse> Posts, Guid? BestId);
 
 public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer, IOptions<LlmOptions> llm, TimeProvider clock, ILogger<SocialPublisher> log)
 {
     public const string TimerUser = "social-timer";
+    public const int MaxWaiting = 9;
+    public const string Missed = "It was not sent to Buffer in time. Pick a new time and approve it again.";
     public static readonly TimeSpan MinLead = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan StatsEvery = TimeSpan.FromHours(6);
     public static readonly TimeSpan StatsFor = TimeSpan.FromDays(30);
@@ -19,70 +21,155 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
 
     public bool Configured => buffer.Configured && !string.IsNullOrWhiteSpace(llm.Value.ApiKey);
 
-    public async Task<SocialApproveResponse?> ApproveAsync(Guid id, CancellationToken ct)
+    public async Task<SocialPostResponse?> ApproveAsync(Guid id, CancellationToken ct)
     {
         await Gate.WaitAsync(ct);
         try
         {
             var post = await db.SocialPosts.Include(p => p.Versions).FirstOrDefaultAsync(p => p.Id == id, ct);
             if (post is null) return null;
-            if (post.Status != SocialPostStatus.Draft) throw new SocialException("Only a draft can be approved.");
-            if (post.DueAt < clock.GetUtcNow() + MinLead) throw new SocialException("Pick a time at least 10 minutes from now.");
-            var check = (await writer.DetailAsync(id, ct))!.Check;
-            if (check.Any(c => c.Kind != SocialFacts.Ok)) throw new SocialException($"Fix the check lines first: {string.Join(" ", check.Select(c => c.Text))}");
-
-            var skipped = new List<string>();
-            var wanted = post.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
-            if (post.PhotoId is { } chosen && await db.SocialPhotos.Where(p => p.Id == chosen).Select(p => p.Consent).FirstOrDefaultAsync(ct) is null)
-                throw new SocialException("Say what's in the photo first: \"Product only\" or \"Client - I have their OK\". Upload it again with one of them.");
-            if (post.PhotoId is null)
-            {
-                foreach (var needsPhoto in SocialWriter.PhotoChannels.Where(wanted.Contains))
-                {
-                    wanted.Remove(needsPhoto);
-                    skipped.Add($"{SocialWriter.Names(needsPhoto)} was skipped because it needs a photo.");
-                }
-            }
-            if (wanted.Count == 0) throw new SocialException("Add a photo first. Instagram and TikTok need one.");
-
-            var channels = await buffer.ChannelsAsync(ct);
-            var targets = wanted.Select(service =>
-            {
-                var channel = channels.FirstOrDefault(c => c.Service == service && !c.Disconnected)
-                    ?? throw new SocialException($"{SocialWriter.Names(service)} is not connected in Buffer. Connect it in Buffer first.");
-                if (channel.Paused) throw new SocialException($"The {SocialWriter.Names(service)} queue is paused in Buffer. Unpause it first.");
-                return channel;
-            }).ToList();
-
-            var version = post.Versions.MaxBy(v => v.Number)!;
-            var photo = post.PhotoId is { } photoId ? buffer.PhotoUrl(photoId) : null;
-            var created = new List<(string Service, string Id)>();
-            foreach (var channel in targets)
-            {
-                try
-                {
-                    var text = version.Text;
-                    created.Add((channel.Service, (await buffer.CreateAsync(channel, text, post.DueAt, photo, ct)).Id));
-                }
-                catch (BufferException ex)
-                {
-                    var left = await DeleteAllAsync(created, CancellationToken.None);
-                    throw new SocialException($"{SocialWriter.Names(channel.Service)}: {ex.Message.TrimEnd('.')}. Nothing was scheduled."
-                        + (left.Count == 0 ? "" : $" Delete the {string.Join(" and ", left.Select(l => SocialWriter.Names(l.Service)))} post in Buffer by hand."));
-                }
-            }
-
-            post.BufferIds = Join(created);
-            post.Status = SocialPostStatus.Scheduled;
-            post.Error = null;
-            post.UpdatedAt = clock.GetUtcNow();
+            await ReadyAsync(post, ct);
+            Hold(post);
             await db.SaveChangesAsync(CancellationToken.None);
-            return new(SocialWriter.Response(post), skipped);
+            await FeedAsync(ct);
+            return SocialWriter.Response(post);
         }
         finally
         {
             Gate.Release();
         }
+    }
+
+    public async Task<SocialApproveWeekResponse> ApproveWeekAsync(DateOnly week, CancellationToken ct)
+    {
+        await Gate.WaitAsync(ct);
+        try
+        {
+            var (start, end) = (SocialWriter.Local(SocialWriter.Monday(week), 0), SocialWriter.Local(SocialWriter.Monday(week).AddDays(7), 0));
+            var drafts = await db.SocialPosts.Include(p => p.Versions)
+                .Where(p => p.Status == SocialPostStatus.Draft && p.DueAt >= start && p.DueAt < end).OrderBy(p => p.DueAt).ToListAsync(ct);
+            var problems = new List<string>();
+            var approved = new List<SocialPost>();
+            foreach (var post in drafts)
+            {
+                try
+                {
+                    await ReadyAsync(post, ct);
+                    Hold(post);
+                    approved.Add(post);
+                }
+                catch (SocialException ex)
+                {
+                    problems.Add($"{TimeZoneInfo.ConvertTime(post.DueAt, StudioClock.Zone):ddd MMM d}: {ex.Message}");
+                }
+            }
+            await db.SaveChangesAsync(CancellationToken.None);
+            await FeedAsync(ct);
+            return new(approved.Count, approved.Count(p => p.Status == SocialPostStatus.Scheduled), problems);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private async Task ReadyAsync(SocialPost post, CancellationToken ct)
+    {
+        if (post.Status != SocialPostStatus.Draft) throw new SocialException("Only a draft can be approved.");
+        if (post.DueAt < clock.GetUtcNow() + MinLead) throw new SocialException("Pick a time at least 10 minutes from now.");
+        var check = (await writer.DetailAsync(post.Id, ct))!.Check;
+        if (check.Any(c => c.Kind != SocialFacts.Ok)) throw new SocialException($"Fix the check lines first: {string.Join(" ", check.Select(c => c.Text))}");
+        if (post.PhotoId is not { } photoId) throw new SocialException("Add a photo first. Every post needs one.");
+        if (await db.SocialPhotos.Where(p => p.Id == photoId).Select(p => p.Consent).FirstOrDefaultAsync(ct) is null)
+            throw new SocialException("Say what's in the photo first: \"Product only\" or \"Client - I have their OK\". Upload it again with one of them.");
+    }
+
+    private void Hold(SocialPost post)
+    {
+        post.Status = SocialPostStatus.Approved;
+        post.Error = null;
+        post.UpdatedAt = clock.GetUtcNow();
+    }
+
+    private async Task FeedAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var waiting = await db.SocialPosts.Include(p => p.Versions).Where(p => p.Status == SocialPostStatus.Approved).OrderBy(p => p.DueAt).ToListAsync(ct);
+        foreach (var late in waiting.Where(p => p.DueAt < now + MinLead))
+        {
+            late.Status = SocialPostStatus.Draft;
+            late.Error = Missed;
+            late.UpdatedAt = now;
+        }
+        var ready = waiting.Where(p => p.Status == SocialPostStatus.Approved).ToList();
+        if (ready.Count > 0 && buffer.Configured) await SendAsync(ready, now, ct);
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private async Task SendAsync(IReadOnlyList<SocialPost> ready, DateTimeOffset now, CancellationToken ct)
+    {
+        IReadOnlyList<BufferChannel> channels;
+        Dictionary<string, int> queued;
+        try
+        {
+            channels = await buffer.ChannelsAsync(ct);
+            queued = new(await buffer.WaitingAsync(ct));
+        }
+        catch (BufferException ex)
+        {
+            log.LogWarning("Buffer would not say how many posts are waiting: {Reason}", ex.Message);
+            return;
+        }
+        foreach (var post in ready)
+        {
+            var (targets, problem) = Targets(post, channels);
+            if (problem is null && targets.Any(c => queued.GetValueOrDefault(c.Id) >= MaxWaiting)) problem = "";
+            if (problem is null)
+            {
+                try { problem = await CreateAllAsync(post, targets, ct); }
+                catch (BufferException ex) { problem = ex.Message; }
+            }
+            if (problem is null) foreach (var c in targets) queued[c.Id] = queued.GetValueOrDefault(c.Id) + 1;
+            var error = string.IsNullOrEmpty(problem) ? null : SocialWriter.Cut(problem, 500);
+            if (error != post.Error || problem is null) post.UpdatedAt = now;
+            post.Error = error;
+        }
+    }
+
+    private static (List<BufferChannel> Targets, string? Problem) Targets(SocialPost post, IReadOnlyList<BufferChannel> channels)
+    {
+        var targets = new List<BufferChannel>();
+        foreach (var service in post.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var channel = channels.FirstOrDefault(c => c.Service == service && !c.Disconnected);
+            if (channel is null) return (targets, $"{SocialWriter.Names(service)} is not connected in Buffer. Connect it in Buffer and the post goes out by itself.");
+            if (channel.Paused) return (targets, $"The {SocialWriter.Names(service)} queue is paused in Buffer. Unpause it and the post goes out by itself.");
+            targets.Add(channel);
+        }
+        return (targets, null);
+    }
+
+    private async Task<string?> CreateAllAsync(SocialPost post, IReadOnlyList<BufferChannel> targets, CancellationToken ct)
+    {
+        var text = post.Versions.MaxBy(v => v.Number)!.Text;
+        var photo = buffer.PhotoUrl(post.PhotoId!.Value);
+        var created = new List<(string Service, string Id)>();
+        foreach (var channel in targets)
+        {
+            try
+            {
+                created.Add((channel.Service, (await buffer.CreateAsync(channel, text, post.DueAt, photo, ct)).Id));
+            }
+            catch (BufferException ex)
+            {
+                var left = await DeleteAllAsync(created, CancellationToken.None);
+                return $"{SocialWriter.Names(channel.Service)}: {ex.Message.TrimEnd('.')}. It stays approved and tries again within the hour."
+                    + (left.Count == 0 ? "" : $" Delete the {string.Join(" and ", left.Select(l => SocialWriter.Names(l.Service)))} post in Buffer by hand.");
+            }
+        }
+        post.BufferIds = Join(created);
+        post.Status = SocialPostStatus.Scheduled;
+        return null;
     }
 
     public async Task<SocialPostResponse?> CancelAsync(Guid id, CancellationToken ct)
@@ -92,7 +179,15 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
         {
             var post = await db.SocialPosts.Include(p => p.Versions).FirstOrDefaultAsync(p => p.Id == id, ct);
             if (post is null) return null;
-            if (post.Status != SocialPostStatus.Scheduled) throw new SocialException("Only a scheduled post can be cancelled.");
+            if (post.Status == SocialPostStatus.Approved)
+            {
+                post.Status = SocialPostStatus.Draft;
+                post.Error = null;
+                post.UpdatedAt = clock.GetUtcNow();
+                await db.SaveChangesAsync(CancellationToken.None);
+                return SocialWriter.Response(post);
+            }
+            if (post.Status != SocialPostStatus.Scheduled) throw new SocialException("Only an approved post can be cancelled.");
             var left = await DeleteAllAsync(Split(post.BufferIds), ct);
             post.BufferIds = left.Count == 0 ? null : Join(left);
             if (left.Count == 0) post.Status = SocialPostStatus.Draft;
@@ -114,7 +209,7 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
         {
             var post = await db.SocialPosts.Include(p => p.Versions).FirstOrDefaultAsync(p => p.Id == id, ct);
             if (post is null) return null;
-            if (post.Status is not (SocialPostStatus.Draft or SocialPostStatus.Scheduled)) throw new SocialException("This post can't move.");
+            if (post.Status is not (SocialPostStatus.Draft or SocialPostStatus.Approved or SocialPostStatus.Scheduled)) throw new SocialException("This post can't move.");
             var now = clock.GetUtcNow();
             if (dueAt < now + MinLead) throw new SocialException("Pick a time at least 10 minutes from now.");
             if (post.Status == SocialPostStatus.Scheduled)
@@ -166,14 +261,17 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
 
     public async Task TickAsync(CancellationToken ct)
     {
-        if (!Configured) return;
+        if (!buffer.Configured) return;
         var local = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), StudioClock.Zone);
-        if (local.DayOfWeek == DayOfWeek.Friday && local.Hour >= 6 || local.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        if (Configured && (local.DayOfWeek == DayOfWeek.Friday && local.Hour >= 6 || local.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday))
         {
             try { await writer.PlanWeekAsync(SocialWriter.Monday(writer.Today).AddDays(7), TimerUser, ct); }
             catch (Exception ex) when (ex is SocialException or AssistantUnavailableException) { log.LogWarning("Sky could not plan next week's posts: {Reason}", ex.Message); }
         }
         await SyncAsync(ct);
+        await Gate.WaitAsync(ct);
+        try { await FeedAsync(ct); }
+        finally { Gate.Release(); }
     }
 
     public async Task SyncAsync(CancellationToken ct)

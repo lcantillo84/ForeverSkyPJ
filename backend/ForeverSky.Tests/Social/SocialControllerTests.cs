@@ -61,6 +61,20 @@ public class SocialControllerTests
     }
 
     [Fact]
+    public async Task Held_counts_approved_posts_still_waiting_in_the_app_per_channel()
+    {
+        _db.SocialPosts.AddRange(
+            new SocialPost { Id = Guid.NewGuid(), Channels = "instagram,facebook", Status = SocialPostStatus.Approved, DueAt = DateTimeOffset.UtcNow.AddDays(3) },
+            new SocialPost { Id = Guid.NewGuid(), Channels = "facebook", Status = SocialPostStatus.Approved, DueAt = DateTimeOffset.UtcNow.AddDays(4) },
+            new SocialPost { Id = Guid.NewGuid(), Channels = "tiktok", Status = SocialPostStatus.Draft, DueAt = DateTimeOffset.UtcNow.AddDays(1) });
+        await _db.SaveChangesAsync();
+
+        var body = Assert.IsType<SocialChannelsResponse>(Assert.IsType<OkObjectResult>(await Controller().Channels(default)).Value);
+
+        Assert.Equal(new Dictionary<string, int> { ["instagram"] = 1, ["tiktok"] = 0, ["facebook"] = 2 }, body.Held);
+    }
+
+    [Fact]
     public async Task Upload_saves_the_photo_links_it_to_the_post_and_audits()
     {
         var post = await AddPost();

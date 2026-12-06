@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPost } from '../api/social'
-import { aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
+import { approvedNote, weekResult, aims, allChannels, askedSky, consentLabels, lengthNote, wordCount, statsParts, guideStatus, slotIso, slotOf, slotOpen, weekDays, channelLabel, etParts, etToIso, fitSize, needsOk, parseLinks, shiftWeek, statusLabel, stepIndex, versionBy, versionLine, weekLabel, weekStart } from './social'
 
 const post = (status: SocialPost['status']) => ({ status }) as SocialPost
 
@@ -29,6 +29,8 @@ describe('social helpers', () => {
 
   it('names statuses and channels plainly', () => {
     expect(statusLabel('Draft')).toBe('Needs your OK')
+    expect(statusLabel('Approved')).toBe('Approved · waiting')
+    expect(statusLabel('Scheduled')).toBe('In Buffer')
     expect(channelLabel(['tiktok', 'instagram'])).toBe('TikTok · Instagram')
     expect(allChannels).toEqual(['instagram', 'tiktok', 'facebook'])
   })
@@ -57,6 +59,7 @@ describe('social helpers', () => {
   it('places the post on the stepper', () => {
     expect(stepIndex('Draft')).toBe(3)
     expect(stepIndex('Scheduled')).toBe(4)
+    expect(stepIndex('Approved')).toBe(4)
     expect(stepIndex('Posted')).toBe(5)
   })
 
@@ -108,9 +111,9 @@ describe('social helpers', () => {
     const [instagram] = aims
     expect(aims.map((a) => a.channel)).toEqual(['instagram', 'tiktok', 'facebook'])
     expect(guideStatus(0, instagram, 0)).toEqual({ text: 'Add 3 more', tone: 'low' })
-    expect(guideStatus(3, instagram, 2)).toEqual({ text: 'On track', tone: 'ok' })
-    expect(guideStatus(6, instagram, 2)).toEqual({ text: 'More than needed', tone: 'low' })
-    expect(guideStatus(3, instagram, 8)).toEqual({ text: 'Buffer almost full', tone: 'warn' })
+    expect(guideStatus(3, instagram, 0)).toEqual({ text: 'On track', tone: 'ok' })
+    expect(guideStatus(6, instagram, 0)).toEqual({ text: 'More than needed', tone: 'low' })
+    expect(guideStatus(3, instagram, 2)).toEqual({ text: '2 waiting for a Buffer spot', tone: 'ok' })
   })
 
   it('counts words without hashtags or emoji', () => {
@@ -131,5 +134,18 @@ describe('social helpers', () => {
 
   it('offers exactly the two photo choices', () => {
     expect(Object.values(consentLabels)).toEqual(['Product only', 'Client - I have their OK'])
+  })
+
+  it('explains where an approved post is', () => {
+    expect(approvedNote({ status: 'Approved', dueAt: '2026-12-08T17:00:00Z', error: null })).toMatch(/^Approved\. The app keeps it/)
+    expect(approvedNote({ status: 'Approved', dueAt: '2026-12-08T17:00:00Z', error: 'Photo posts work once the site is live.' })).toBe('Approved, but not in Buffer yet: Photo posts work once the site is live.')
+    expect(approvedNote({ status: 'Scheduled', dueAt: '2026-12-08T17:00:00Z', error: null })).toBe('In Buffer. It posts Tuesday, Dec 8, 12:00 PM.')
+    expect(approvedNote({ status: 'Draft', dueAt: '2026-12-08T17:00:00Z', error: null })).toBe('')
+  })
+
+  it('sums up an approved week', () => {
+    expect(weekResult({ approved: 3, sent: 2, problems: ['Fri Dec 4: Add a photo first. Every post needs one.'] }))
+      .toBe('Approved 3. 2 went to Buffer, 1 waits in the app for a free spot. Still need you: Fri Dec 4: Add a photo first. Every post needs one.')
+    expect(weekResult({ approved: 0, sent: 0, problems: [] })).toBe('Nothing was approved.')
   })
 })

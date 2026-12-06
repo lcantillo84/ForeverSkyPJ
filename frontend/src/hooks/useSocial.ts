@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addIdea, approvePost, cancelPost, deleteIdea, fetchChannels, fetchIdeas, fetchPost, fetchPosted, fetchWeek, ideaToPost, movePost, planWeek, rejectPost, revisePost, saveVersion, schedulePost, socialKeys, suggestIdeas, undoVersion, uploadPhoto } from '../api/social'
+import { addIdea, approvePost, approveWeek, createOwnPost, cancelPost, deleteIdea, fetchChannels, fetchIdeas, fetchPost, fetchPosted, fetchWeek, ideaToPost, movePost, planWeek, rejectPost, revisePost, saveVersion, schedulePost, socialKeys, suggestIdeas, undoVersion, uploadPhoto } from '../api/social'
 
 export const useSocialChannels = () => useQuery({ queryKey: socialKeys.channels(), queryFn: fetchChannels, staleTime: 5 * 60_000 })
 export const useSocialWeek = (week: string) => useQuery({ queryKey: socialKeys.week(week), queryFn: () => fetchWeek(week), staleTime: 30_000 })
@@ -19,6 +19,8 @@ export const useSuggestIdeas = () => useSocialMutation(suggestIdeas)
 export const useIdeaToPost = () => useSocialMutation(ideaToPost)
 export const useMovePost = () => useSocialMutation(movePost)
 export const useApprovePost = () => useSocialMutation(approvePost)
+export const useApproveWeek = () => useSocialMutation(approveWeek)
+export const useCreateOwnPost = () => useSocialMutation(createOwnPost)
 export const useCancelPost = () => useSocialMutation(cancelPost)
 export const useRejectPost = () => useSocialMutation(rejectPost)
 export const useRevisePost = () => useSocialMutation(revisePost)
