@@ -621,6 +621,8 @@ public class SocialWriterTests
         Assert.Contains("prefer photos that are not in recent_photos", SocialWriter.StoryPrompt);
         Assert.Contains("Never write \"rose\"", SocialWriter.StoryPrompt);
         Assert.Contains("Name both Delray Beach and Boca Raton", SocialWriter.StoryPrompt);
+        Assert.Contains("not only in the hashtags", SocialWriter.StoryPrompt);
+        Assert.Contains("Never reuse a tip, sentence or list from them", SocialWriter.StoryPrompt);
     }
 
     [Fact]

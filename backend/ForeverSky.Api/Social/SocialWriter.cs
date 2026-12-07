@@ -117,13 +117,14 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public static readonly string StoryPrompt = $"""
         This is a story week. These rules add to the rules above:
         - The posts tell one story, in order. The first post starts the story, each middle post adds one new beat, and the last post ends by asking followers one simple question.
-        - "story": the week's story in one line of at most 12 words.
+        - "story": the week's story as a short headline of at most 8 words, the way the owner would say it (for example "Getting ready for my first clients"). Never start with "Five posts" or describe the posts.
         - "beat": this post's part of the story in 2 to 6 words.
         - "picture" holds the words and photo for the post's picture. "design" is one of: photoTitle (kicker, title, accent), photoCard (title, accent, body), pov (body), poll (title is the question, body is a small line), quote (body is the words, kicker is a small line), follow (title, accent, body). Leave the fields a design doesn't use as "". Use poll for the last post.
         - Picture words: 2 to 6 words in each field. The picture never says a price, fact or promise the post doesn't say.
         - "photo" is one of these Sunstone photos: {string.Join(", ", SocialPicture.Photos)}. Use each photo at most once this week, and prefer photos that are not in recent_photos.
         - Metals: only Silver and Gold-filled. Never write "rose" or rose gold.
-        - Name both Delray Beach and Boca Raton in the words of every post.
+        - Name both Delray Beach and Boca Raton in the sentences of every post, not only in the hashtags.
+        - recent_posts already used some tips and sentences. Never reuse a tip, sentence or list from them, even with a few words changed; give the topic a new angle or pick another topic.
         """;
 
     public static readonly Dictionary<string, JsonElement> StoryPlanSchema = Schema(new
