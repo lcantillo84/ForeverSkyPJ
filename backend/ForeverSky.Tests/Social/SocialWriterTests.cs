@@ -682,7 +682,8 @@ public class SocialWriterTests
         var schema = JsonSerializer.Serialize(request.Schema);
         Assert.Contains(mine, schema);
         Assert.DoesNotContain(client, schema);
-        Assert.Contains("Prefer them over the Sunstone photos", SocialWriter.StoryPrompt);
+        Assert.Contains("Use them before the Sunstone photos", SocialWriter.StoryPrompt);
+        Assert.Contains("Skip one of your_photos only if it is in recent_photos", SocialWriter.StoryPrompt);
         Assert.Contains("never take facts from them", SocialWriter.StoryPrompt);
     }
 

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { photoUrl, type PhotoConsent, type SocialPicture, type SocialPost } from '../../api/social'
+import { libraryImageUrl, photoUrl, type LibraryPhoto, type PhotoConsent, type SocialPicture, type SocialPost } from '../../api/social'
 import { ReadyPostGrid } from '../../components/ReadyPosts'
-import { imagesFor, useLoaded, type Loaded } from '../../hooks/useDesignImages'
-import { useApprovePost, useApproveWeek, usePlanWeek, useSaveVersion, useSchedulePost, useSocialWeek, useUploadPhoto } from '../../hooks/useSocial'
+import { imagesFor, useLibraryImages, useLoaded, type Loaded } from '../../hooks/useDesignImages'
+import { useAddLibraryPhoto, useApprovePost, useApproveWeek, useLibrary, usePlanWeek, useSaveVersion, useSchedulePost, useSocialWeek, useUploadPhoto } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
-import { dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, renderPicture, storyCount, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from '../../lib/planWeek'
+import { shrinkPhoto } from '../../lib/pictures'
+import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, renderPicture, storyCount, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from '../../lib/planWeek'
 import { designSize, drawDesign, photoPath, sunstonePhotos, type DesignState, type ReadyPost } from '../../lib/postDesigns'
 import { channelColour, channelNames, consentLabels, etParts, etToIso, shiftWeek, statusLabel, textLimits, todayIso, weekResult } from '../../lib/social'
 
@@ -34,11 +35,24 @@ function Drawn({ picked, loaded }: { picked: Picked; loaded: Loaded | null }) {
   return <canvas ref={canvas} width={designSize.width * scale} height={designSize.height * scale} aria-hidden="true" className="aspect-[4/5] w-[176px] rounded-[10px] bg-stone-100" />
 }
 
-function Swap({ post, loaded, onPick, busy }: { post: SocialPost; loaded: Loaded | null; onPick: (picked: Picked) => void; busy: boolean }) {
+function Swap({ post, loaded, library, onPick, busy }: { post: SocialPost; loaded: Loaded | null; library: LibraryPhoto[]; onPick: (picked: Picked, consent?: PhotoConsent) => void; busy: boolean }) {
   const ready = (r: ReadyPost) => onPick({ state: r.state, photo: r.photo })
-  const photo = (name: string) => onPick(fromPicture(swapPhoto(post.picture, name)))
+  const photo = (name: string, consent?: PhotoConsent) => onPick(fromPicture(swapPhoto(post.picture, name)), consent)
   return (
     <section aria-label="Swap picture" className="flex w-full flex-col gap-3 rounded-xl border-2 border-brand-gold bg-white p-3">
+      {library.length > 0 && (
+        <>
+          <strong className="text-sm text-brand-ink">My photos</strong>
+          <div className="flex flex-wrap gap-2">
+            {library.map((p) => (
+              <button key={p.id} type="button" disabled={busy} onClick={() => photo(p.name, p.consent)} aria-label={`Use my photo ${p.note || 'with no note'}`} title={p.note}
+                className="overflow-hidden rounded-lg border border-line hover:border-brand-gold disabled:opacity-60">
+                <img src={libraryImageUrl(p.id)} alt="" className="size-16 object-cover" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <strong className="text-sm text-brand-ink">{post.picture ? 'Same words, another Sunstone photo' : 'Use a Sunstone photo'}</strong>
       <div className="flex flex-wrap gap-2">
         {sunstonePhotos.map((name) => (
@@ -54,8 +68,9 @@ function Swap({ post, loaded, onPick, busy }: { post: SocialPost; loaded: Loaded
   )
 }
 
-function DayCard({ post, loaded }: { post: SocialPost; loaded: Loaded | null }) {
+function DayCard({ post, loaded, library }: { post: SocialPost; loaded: Loaded | null; library: LibraryPhoto[] }) {
   const upload = useUploadPhoto()
+  const keep = useAddLibraryPhoto()
   const save = useSaveVersion()
   const schedule = useSchedulePost()
   const approve = useApprovePost()
@@ -68,6 +83,8 @@ function DayCard({ post, loaded }: { post: SocialPost; loaded: Loaded | null }) 
   const [renderError, setRenderError] = useState('')
   const [mine, setMine] = useState<Picked | null>(null)
   const [kind, setKind] = useState<PhotoConsent | null>(null)
+  const [note, setNote] = useState('')
+  const [keepIt, setKeepIt] = useState(true)
   const tried = useRef(false)
   const draft = post.status === 'Draft'
 
@@ -91,6 +108,8 @@ function DayCard({ post, loaded }: { post: SocialPost; loaded: Loaded | null }) 
     try {
       setMine({ state: ownPhotoState(post.picture), photo: null, own: await createImageBitmap(file, { imageOrientation: 'from-image' }) })
       setKind(null)
+      setNote('')
+      setKeepIt(true)
       setSwapping(false)
     } catch {
       setRenderError('Could not open that photo. Try a JPEG or PNG.')
@@ -100,11 +119,22 @@ function DayCard({ post, loaded }: { post: SocialPost; loaded: Loaded | null }) 
   useEffect(() => {
     if (!loaded || tried.current || !needsPicture(post) || !post.picture) return
     tried.current = true
-    void put(fromPicture(post.picture))
+    void put(fromPicture(post.picture), consentFor(post.picture.photo, library))
   })
 
+  const attachMine = async (picked: Picked, consent: PhotoConsent) => {
+    if (keepIt && picked.own) {
+      try {
+        await keep.mutateAsync({ photo: await shrinkPhoto(picked.own), consent, note: note.trim() })
+      } catch {
+        return
+      }
+    }
+    await put(picked, consent)
+  }
+
   const shown = preview ?? mine ?? (!post.photoId && post.picture ? fromPicture(post.picture) : null)
-  const error = upload.error ?? save.error ?? schedule.error ?? approve.error
+  const error = upload.error ?? keep.error ?? save.error ?? schedule.error ?? approve.error
 
   return (
     <article aria-label={dayLabel(post.dueAt)} className="flex flex-wrap gap-5 rounded-2xl border border-line bg-white p-[18px]">
@@ -178,14 +208,23 @@ function DayCard({ post, loaded }: { post: SocialPost; loaded: Loaded | null }) 
               <input type="radio" name={`mine-${post.id}`} checked={kind === k} onChange={() => setKind(k)} />{consentLabels[k]}
             </label>
           ))}
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" checked={keepIt} onChange={(e) => setKeepIt(e.target.checked)} />Save to My photos so Sky can use it again
+          </label>
+          {keepIt && (
+            <label className="flex flex-col gap-1 text-[13px] font-semibold text-stone-600">Note for Sky (what's in it, optional)
+              <input value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} placeholder="my first gold bracelet"
+                className="min-h-10 rounded-[10px] border border-line bg-white px-2.5 text-sm font-normal text-stone-900" />
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!kind || upload.isPending} onClick={() => kind && void put(mine, kind)} className={primary}>{upload.isPending ? 'Adding…' : 'Use this picture'}</button>
+            <button type="button" disabled={!kind || upload.isPending || keep.isPending} onClick={() => kind && void attachMine(mine, kind)} className={primary}>{upload.isPending || keep.isPending ? 'Adding…' : 'Use this picture'}</button>
             <button type="button" disabled={upload.isPending} onClick={() => { setMine(null); setKind(null) }} className={plain}>Cancel</button>
           </div>
           {!kind && <span className="text-xs text-stone-600">A client photo needs their OK.</span>}
         </section>
       )}
-      {swapping && <Swap post={post} loaded={loaded} busy={upload.isPending} onPick={(p) => void put(p)} />}
+      {swapping && <Swap post={post} loaded={loaded} library={library} busy={upload.isPending} onPick={(p, consent) => void put(p, consent)} />}
       {renderError && <p role="alert" className="w-full text-sm text-red-700">{renderError} <button type="button" onClick={() => post.picture && void put(fromPicture(post.picture))} className="underline">Try again</button></p>}
       {post.error && <p role="alert" className="w-full text-sm text-red-700">{post.error}</p>}
       {error && <p role="alert" className="w-full text-sm text-red-700">{errorMessage(error)}</p>}
@@ -199,7 +238,11 @@ export function PlanWeekPage() {
   const { data, isPending, isError } = useSocialWeek(week)
   const plan = usePlanWeek()
   const approveWeek = useApproveWeek()
-  const loaded = useLoaded()
+  const starters = useLoaded()
+  const library = useLibrary()
+  const mine = library.data ?? (library.isError ? [] : undefined)
+  const libraryImages = useLibraryImages(mine)
+  const loaded = useMemo(() => starters && libraryImages ? { ...starters, photos: { ...starters.photos, ...libraryImages } } : null, [starters, libraryImages])
   const posts = livePosts(data ?? [])
   const story = storyLine(posts)
   const ready = weekReady(posts)
@@ -257,7 +300,7 @@ export function PlanWeekPage() {
         </section>
       )}
 
-      {posts.map((p) => <DayCard key={p.id} post={p} loaded={loaded} />)}
+      {posts.map((p) => <DayCard key={p.id} post={p} loaded={loaded} library={mine ?? []} />)}
     </div>
   )
 }

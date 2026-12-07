@@ -23,12 +23,13 @@ export function useLibraryImages(library: LibraryPhoto[] | undefined) {
   const [images, setImages] = useState<{ key: string; photos: Loaded['photos'] } | null>(null)
   const key = library?.map((p) => p.id).join(',') ?? null
   useEffect(() => {
-    if (key === null || !library) return
+    if (!library) return
+    const key = library.map((p) => p.id).join(',')
     let live = true
     Promise.all(library.map((p) => loadImage(libraryImageUrl(p.id))))
       .then((photos) => { if (live) setImages({ key, photos: Object.fromEntries(library.map((p, i) => [p.name, photos[i] ?? null])) }) })
       .catch(() => undefined)
     return () => { live = false }
-  }, [key])
+  }, [library])
   return images && images.key === key ? images.photos : null
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPicture, SocialPost } from '../api/social'
-import { dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
+import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
 import { designById } from './postDesigns'
 
 const pic = (design: string, more: Partial<SocialPicture> = {}): SocialPicture => ({ design, photo: 'snip', kicker: 'Week two', title: 'Back at it', accent: 'practice makes forever', body: 'A tiny weld', ...more })
@@ -61,6 +61,23 @@ describe('ownPhotoState', () => {
 
   it('shows only her photo on a post Sky planned without a picture', () => {
     expect(ownPhotoState(null)).toMatchObject({ design: 'photoTitle', text: { kicker: '', title: '', accent: '' }, zoom: 1, x: 50, y: 50 })
+  })
+})
+
+describe('consentFor', () => {
+  const library = [
+    { id: 'a', name: 'lib:a', note: 'my bracelet', consent: 'Product' as const, createdAt: '2026-12-07T00:00:00Z' },
+    { id: 'b', name: 'lib:b', note: 'client anklet', consent: 'ClientOk' as const, createdAt: '2026-12-07T00:00:00Z' },
+  ]
+
+  it('uploads a photo from My photos with the consent she gave it', () => {
+    expect(consentFor('lib:b', library)).toBe('ClientOk')
+    expect(consentFor('lib:a', library)).toBe('Product')
+  })
+
+  it('treats the Sunstone photos and unknown names as product photos', () => {
+    expect(consentFor('snip', library)).toBe('Product')
+    expect(consentFor('lib:gone', undefined)).toBe('Product')
   })
 })
 
