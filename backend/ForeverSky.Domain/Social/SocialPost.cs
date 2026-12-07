@@ -71,3 +71,13 @@ public class SocialPhoto
     public byte[] Bytes { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public class SocialLibraryPhoto
+{
+    public Guid Id { get; set; }
+    public string ContentType { get; set; } = string.Empty;
+    public PhotoConsent Consent { get; set; }
+    public string Note { get; set; } = string.Empty;
+    public byte[] Bytes { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+}

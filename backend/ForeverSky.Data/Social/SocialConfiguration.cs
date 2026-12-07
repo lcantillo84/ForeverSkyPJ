@@ -59,3 +59,16 @@ public class SocialPhotoConfiguration : IEntityTypeConfiguration<SocialPhoto>
         b.Property(p => p.Consent).HasConversion<string>().HasMaxLength(20);
     }
 }
+
+public class SocialLibraryPhotoConfiguration : IEntityTypeConfiguration<SocialLibraryPhoto>
+{
+    public void Configure(EntityTypeBuilder<SocialLibraryPhoto> b)
+    {
+        b.ToTable("social_library_photos");
+        b.HasKey(p => p.Id);
+        b.HasIndex(p => p.CreatedAt);
+        b.Property(p => p.ContentType).HasMaxLength(50);
+        b.Property(p => p.Consent).HasConversion<string>().HasMaxLength(20);
+        b.Property(p => p.Note).HasMaxLength(80);
+    }
+}

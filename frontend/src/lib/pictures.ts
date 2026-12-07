@@ -21,6 +21,17 @@ export async function canvasPhoto(canvas: HTMLCanvasElement) {
   throw new Error('The picture is too big. Try a simpler photo.')
 }
 
+export async function shrinkPhoto(image: CanvasImageSource & { width: number; height: number }, longest = 1600) {
+  const scale = Math.min(1, longest / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * scale)
+  canvas.height = Math.round(image.height * scale)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Could not open that photo.')
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return canvasPhoto(canvas)
+}
+
 export function saveFile(blob: Blob, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)

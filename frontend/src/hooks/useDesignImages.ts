@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { libraryImageUrl, type LibraryPhoto } from '../api/social'
 import { loadImage } from '../lib/pictures'
 import { loadDesignFonts, photoPath, sunstonePhotos, type ReadyPost } from '../lib/postDesigns'
 
@@ -17,3 +18,17 @@ export function useLoaded() {
 }
 
 export const imagesFor = (post: ReadyPost, loaded: Loaded) => ({ photo: post.photo ? loaded.photos[post.photo] ?? null : null, logo: loaded.logo })
+
+export function useLibraryImages(library: LibraryPhoto[] | undefined) {
+  const [images, setImages] = useState<{ key: string; photos: Loaded['photos'] } | null>(null)
+  const key = library?.map((p) => p.id).join(',') ?? null
+  useEffect(() => {
+    if (key === null || !library) return
+    let live = true
+    Promise.all(library.map((p) => loadImage(libraryImageUrl(p.id))))
+      .then((photos) => { if (live) setImages({ key, photos: Object.fromEntries(library.map((p, i) => [p.name, photos[i] ?? null])) }) })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [key])
+  return images && images.key === key ? images.photos : null
+}

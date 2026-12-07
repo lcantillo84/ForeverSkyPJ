@@ -111,6 +111,7 @@ export const socialKeys = {
   posted: () => [...socialKeys.all, 'posted'] as const,
   drafts: () => [...socialKeys.all, 'drafts'] as const,
   post: (id: string) => [...socialKeys.all, 'post', id] as const,
+  library: () => [...socialKeys.all, 'library'] as const,
 }
 
 const post = <T>(path: string, body?: unknown) => http<T>(`/api/social/${path}`, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
@@ -144,3 +145,14 @@ export const uploadPhoto = ({ id, photo, consent }: { id: string; photo: Blob; c
   return http<{ photoId: string; consent: PhotoConsent }>(`/api/social/posts/${id}/photo`, { method: 'POST', body })
 }
 export const photoUrl = (id: string) => `/api/social/photos/${id}`
+
+export interface LibraryPhoto { id: string; name: string; note: string; consent: PhotoConsent; createdAt: string }
+export const fetchLibrary = () => http<LibraryPhoto[]>('/api/social/library')
+export const addLibraryPhoto = ({ photo, consent, note }: { photo: Blob; consent: PhotoConsent; note: string }) => {
+  const body = new FormData()
+  body.append('file', photo, 'photo.jpg')
+  body.append('consent', consent)
+  body.append('note', note)
+  return http<LibraryPhoto>('/api/social/library', { method: 'POST', body })
+}
+export const libraryImageUrl = (id: string) => `/api/social/library/${id}/image`

@@ -656,6 +656,61 @@ public class SocialWriterTests
         Assert.Equal(new SocialPostResponse(old.Id, old.DueAt, response.Channels, "Draft", "", null, "An older post from before story weeks.", 1, true, null, null, null, null), response);
     }
 
+    private async Task<string> AddLibraryPhoto(string note, PhotoConsent consent)
+    {
+        var photo = new SocialLibraryPhoto { Id = Guid.NewGuid(), ContentType = "image/jpeg", Consent = consent, Note = note, Bytes = [1], CreatedAt = Now };
+        _db.SocialLibraryPhotos.Add(photo);
+        await _db.SaveChangesAsync();
+        return SocialPicture.LibraryName(photo.Id);
+    }
+
+    [Fact]
+    public async Task Story_week_offers_sky_her_product_photos_but_never_her_client_photos()
+    {
+        var mine = await AddLibraryPhoto("my first gold bracelet", PhotoConsent.Product);
+        var client = await AddLibraryPhoto("a client's anklet", PhotoConsent.ClientOk);
+        await AddPicturePost(2, mine);
+        var (writer, model) = Writer(StoryPlan());
+
+        await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        var request = model.Requests.Single();
+        var input = Assert.IsType<UserTurn>(request.Turns.Single()).Text;
+        Assert.Equal($"- {mine}: my first gold bracelet", Block(input, "your_photos"));
+        Assert.Equal($"- {mine}", Block(input, "recent_photos"));
+        Assert.DoesNotContain(client, input);
+        var schema = JsonSerializer.Serialize(request.Schema);
+        Assert.Contains(mine, schema);
+        Assert.DoesNotContain(client, schema);
+        Assert.Contains("Prefer them over the Sunstone photos", SocialWriter.StoryPrompt);
+        Assert.Contains("never take facts from them", SocialWriter.StoryPrompt);
+    }
+
+    [Fact]
+    public async Task Story_week_keeps_her_photo_and_turns_a_client_or_unknown_library_photo_into_a_safe_one()
+    {
+        var mine = await AddLibraryPhoto("", PhotoConsent.Product);
+        var client = await AddLibraryPhoto("", PhotoConsent.ClientOk);
+        var (writer, model) = Writer(StoryPlan(Picture("photoTitle", mine), Picture("photoCard", client), Picture("pov", $"lib:{Guid.NewGuid()}")));
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        Assert.Equal([mine, "three-chains", "wrist-bowl"], posts.Take(3).Select(p => p.Picture!.Photo));
+        Assert.Equal("None.", Block(Assert.IsType<UserTurn>(model.Requests.Single().Turns.Single()).Text, "recent_photos"));
+    }
+
+    [Fact]
+    public async Task Story_week_without_her_photos_tells_sky_none_and_keeps_the_sunstone_schema()
+    {
+        var (writer, model) = Writer(StoryPlan());
+
+        await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        var request = model.Requests.Single();
+        Assert.Same(SocialWriter.StoryPlanSchema, request.Schema);
+        Assert.Equal("None.", Block(Assert.IsType<UserTurn>(request.Turns.Single()).Text, "your_photos"));
+    }
+
     [Fact]
     public void Server_picture_names_match_the_designs_and_sunstone_photos_in_the_picture_maker()
     {

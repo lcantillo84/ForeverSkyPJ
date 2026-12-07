@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
     public DbSet<SocialPostVersion> SocialPostVersions => Set<SocialPostVersion>();
     public DbSet<SocialPhoto> SocialPhotos => Set<SocialPhoto>();
+    public DbSet<SocialLibraryPhoto> SocialLibraryPhotos => Set<SocialLibraryPhoto>();
     public DbSet<StudioFact> StudioFacts => Set<StudioFact>();
 
     protected override void OnModelCreating(ModelBuilder builder)

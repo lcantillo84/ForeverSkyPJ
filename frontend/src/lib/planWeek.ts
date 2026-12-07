@@ -1,4 +1,4 @@
-import type { SocialPicture, SocialPost } from '../api/social'
+import type { LibraryPhoto, PhotoConsent, SocialPicture, SocialPost } from '../api/social'
 import { canvasPhoto } from './pictures'
 import { designs, designSize, drawDesign, startState, type DesignId, type DesignState } from './postDesigns'
 import { aims, channelLabel, etParts, weekStart } from './social'
@@ -31,6 +31,9 @@ export function swapPhoto(picture: SocialPicture | null | undefined, photo: stri
 }
 
 export const ownPhotoState = (picture: SocialPicture | null | undefined): DesignState => pictureState(swapPhoto(picture, ''))
+
+export const consentFor = (photo: string | null | undefined, library: LibraryPhoto[] | undefined): PhotoConsent =>
+  library?.find((p) => p.name === photo)?.consent ?? 'Product'
 
 export function defaultWeek(todayIso: string) {
   const weekday = new Date(`${todayIso}T00:00:00Z`).getUTCDay()

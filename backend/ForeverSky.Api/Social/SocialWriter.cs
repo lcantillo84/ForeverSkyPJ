@@ -41,6 +41,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public const int StoryHour = 12;
     public const string StoryChannels = "instagram,facebook";
     public const int RecentPhotoDays = 7;
+    public const int LibraryForSky = 20;
     private static readonly (int Day, int Hour, string Channels)[] Week = [(0, 19, "tiktok"), (1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook"), (6, 10, "instagram,facebook")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -122,12 +123,15 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         - "picture" holds the words and photo for the post's picture. "design" is one of: photoTitle (kicker, title, accent), photoCard (title, accent, body), pov (body), poll (title is the question, body is a small line), quote (body is the words, kicker is a small line), follow (title, accent, body). Leave the fields a design doesn't use as "". Use poll for the last post.
         - Picture words: 2 to 6 words in each field. The picture never says a price, fact or promise the post doesn't say.
         - "photo" is one of these Sunstone photos: {string.Join(", ", SocialPicture.Photos)}. Use each photo at most once this week, and prefer photos that are not in recent_photos.
+        - your_photos lists the owner's own photos, each with its name and her note. Prefer them over the Sunstone photos: pick the one whose note fits the post, and write its name exactly as listed. The notes only help you pick a photo; never take facts from them.
         - Metals: only Silver and Gold-filled. Never write "rose" or rose gold.
         - Name both Delray Beach and Boca Raton in the sentences of every post, not only in the hashtags.
         - recent_posts already used some tips and sentences. Never reuse a tip, sentence or list from them, even with a few words changed; give the topic a new angle or pick another topic.
         """;
 
-    public static readonly Dictionary<string, JsonElement> StoryPlanSchema = Schema(new
+    public static readonly Dictionary<string, JsonElement> StoryPlanSchema = StorySchema(SocialPicture.Photos);
+
+    public static Dictionary<string, JsonElement> StorySchema(IReadOnlyList<string> photos) => Schema(new
     {
         story = new { type = "string" },
         posts = new
@@ -148,7 +152,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
                         properties = new
                         {
                             design = new { type = "string", @enum = SocialPicture.Designs },
-                            photo = new { type = "string", @enum = SocialPicture.Photos },
+                            photo = new { type = "string", @enum = photos },
                             kicker = new { type = "string" },
                             title = new { type = "string" },
                             accent = new { type = "string" },
@@ -268,7 +272,14 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         var since = clock.GetUtcNow().AddDays(-RecentPhotoDays);
         var pictures = await db.SocialPosts.AsNoTracking().Where(p => p.Picture != null && p.DueAt >= since && p.Status != SocialPostStatus.Rejected)
             .OrderBy(p => p.DueAt).Select(p => p.Picture).ToListAsync(ct);
-        return [.. pictures.Select(SocialPicture.FromJson).Select(p => p?.Photo).OfType<string>().Where(SocialPicture.Photos.Contains).Distinct()];
+        return [.. pictures.Select(SocialPicture.FromJson).Select(p => p?.Photo).OfType<string>().Where(p => SocialPicture.Photos.Contains(p) || SocialPicture.IsLibrary(p)).Distinct()];
+    }
+
+    public async Task<IReadOnlyList<(string Name, string Note)>> SkyPhotosAsync(CancellationToken ct)
+    {
+        var photos = await db.SocialLibraryPhotos.AsNoTracking().Where(p => p.Consent == PhotoConsent.Product)
+            .OrderByDescending(p => p.CreatedAt).Take(LibraryForSky).Select(p => new { p.Id, p.Note }).ToListAsync(ct);
+        return [.. photos.Select(p => (SocialPicture.LibraryName(p.Id), p.Note))];
     }
 
     public async Task<string> PlanInputAsync(IReadOnlyList<SocialSlot> slots, IReadOnlyList<SocialIdea> ideas, IReadOnlyList<StudioFactHit> hits, CancellationToken ct, bool story = false)
@@ -276,12 +287,17 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         var input = await PlanInputAsync(slots, ideas, hits, ct);
         if (!story) return input;
         var recent = await RecentPhotosAsync(ct);
+        var mine = await SkyPhotosAsync(ct);
         return $"""
             {input}
 
             <recent_photos>
             {(recent.Count == 0 ? "None." : string.Join("\n", recent.Select(r => $"- {r}")))}
             </recent_photos>
+
+            <your_photos>
+            {(mine.Count == 0 ? "None." : string.Join("\n", mine.Select(m => $"- {m.Name}: {(m.Note.Length == 0 ? "no note" : m.Note)}")))}
+            </your_photos>
             """;
     }
 
@@ -355,9 +371,10 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         timeout.CancelAfter(TimeSpan.FromSeconds(o.TimeoutSeconds));
         var input = await PlanInputAsync(slots, ideas, hits, timeout.Token, story);
         var used = story ? (await RecentPhotosAsync(timeout.Token)).ToHashSet() : [];
+        var library = story ? (await SkyPhotosAsync(timeout.Token)).Select(p => p.Name).ToList() : [];
         var modelId = o.Model(ModelTier.Light);
         var request = story
-            ? new ChatRequest(modelId, $"{PlanPrompt}\n{StoryPrompt}", [new UserTurn(input)], [], 1500 * slots.Count, Cache: false, Think: false, Schema: StoryPlanSchema)
+            ? new ChatRequest(modelId, $"{PlanPrompt}\n{StoryPrompt}", [new UserTurn(input)], [], 1500 * slots.Count, Cache: false, Think: false, Schema: library.Count == 0 ? StoryPlanSchema : StorySchema([.. SocialPicture.Photos, .. library]))
             : new ChatRequest(modelId, PlanPrompt, [new UserTurn(input)], [], 1000 * slots.Count, Cache: false, Think: false, Schema: PlanSchema);
         var reply = await model.SendAsync(request, timeout.Token);
         await ai.RecordAsync(userId, modelId, reply, CancellationToken.None, "social-plan");
@@ -377,7 +394,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
             var p = planned[i];
             var idea = p.Idea >= 1 && p.Idea <= ideas.Count ? ideas[p.Idea - 1] : null;
             if (idea is not null) idea.UsedAt = now;
-            var picture = story ? SocialPicture.Safe(p.Picture, used) : null;
+            var picture = story ? SocialPicture.Safe(p.Picture, used, library) : null;
             if (picture is not null) used.Add(picture.Photo);
             return new SocialPost
             {
