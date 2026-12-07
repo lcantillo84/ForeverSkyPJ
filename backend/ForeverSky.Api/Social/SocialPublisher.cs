@@ -346,6 +346,10 @@ public class SocialPublisher(AppDbContext db, Buffer buffer, SocialWriter writer
         foreach (var item in ids)
         {
             try { await buffer.DeleteAsync(item.Id, ct); }
+            catch (BufferException ex) when (Buffer.Gone(ex))
+            {
+                log.LogInformation("Buffer no longer has {Service} post {Id}", item.Service, item.Id);
+            }
             catch (BufferException ex)
             {
                 log.LogWarning("Buffer would not delete {Service} post {Id}: {Reason}", item.Service, item.Id, ex.Message);

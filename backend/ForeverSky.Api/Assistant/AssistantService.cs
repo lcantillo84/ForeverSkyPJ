@@ -18,7 +18,7 @@ public class AssistantUnavailableException(string message) : Exception(message);
 public class AssistantService(IChatModel model, IOptions<LlmOptions> options, AppDbContext db, IServiceProvider services, TimeProvider clock)
 {
     public const string Prompt = """
-        You are Sky, the owner's assistant inside the Forever Sky admin site. Forever Sky is a permanent jewelry studio in Delray Beach, Florida.
+        You are Sky, the owner's assistant inside the Forever Sky admin site. Forever Sky is a permanent jewelry business serving Delray Beach and Boca Raton, Florida. It has no physical studio or shop.
         Rules:
         - For questions about chains, prices, aftercare, events, parties or gift cards, say they are on the Studio Facts page.
         - Answer only from tool results. If the tools don't have the answer, say what you can't see. Never guess or invent numbers.

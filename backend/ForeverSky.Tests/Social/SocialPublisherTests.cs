@@ -357,6 +357,19 @@ public class SocialPublisherTests
     }
 
     [Fact]
+    public async Task Cancel_moves_a_post_back_to_draft_when_it_was_already_deleted_in_buffer()
+    {
+        var post = await AddPost(status: SocialPostStatus.Scheduled, bufferIds: "instagram=b1;facebook=b2");
+        _api.GoneDelete.Add("b1");
+        _api.GoneDelete.Add("b2");
+
+        var result = await Make().Publisher.CancelAsync(post.Id, default);
+
+        Assert.Equal("Draft", result!.Status);
+        Assert.Null((await _db.SocialPosts.SingleAsync()).BufferIds);
+    }
+
+    [Fact]
     public async Task Cancel_needs_a_scheduled_post()
     {
         var post = await AddPost();
@@ -634,6 +647,7 @@ public class SocialPublisherTests
         public Dictionary<string, string> Statuses { get; } = [];
         public string? FailChannel { get; set; }
         public string? FailDelete { get; set; }
+        public HashSet<string> GoneDelete { get; } = [];
         public bool DisconnectedFacebook { get; set; }
         public Dictionary<string, int> EditsAllowed { get; } = [];
         public string Metrics { get; set; } = """{"data":{"posts":{"edges":[]}}}""";
@@ -652,6 +666,7 @@ public class SocialPublisherTests
                     ? """{"data":{"createPost":{"message":"Channel is disconnected"}}}"""
                     : JsonSerializer.Serialize(new { data = new { createPost = new { post = new { id = $"b-{Between(q, "channelId: \"")}", status = "scheduled" } } } }),
                 _ when q.Contains("editPost") => Edit(Between(q, "id: \"")),
+                _ when q.Contains("deletePost") && GoneDelete.Contains(Between(q, "id: \"")) => """{"data":{"deletePost":{"message":"Document not found"}}}""",
                 _ when q.Contains("deletePost") => FailDelete is { } id && q.Contains($"\"{id}\"")
                     ? """{"data":{"deletePost":{"message":"Post already sent"}}}"""
                     : """{"data":{"deletePost":{"id":"x"}}}""",

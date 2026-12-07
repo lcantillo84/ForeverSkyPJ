@@ -69,6 +69,8 @@ public class Buffer(HttpClient http, IOptions<BufferOptions> options)
         Success(doc, "editPost");
     }
 
+    public static bool Gone(BufferException ex) => ex.Message.Equals("Document not found", StringComparison.OrdinalIgnoreCase);
+
     public async Task DeleteAsync(string id, CancellationToken ct)
     {
         using var doc = await SendAsync($"mutation {{ deletePost(input: {{ id: {Str(id)} }}) {{ ... on DeletePostSuccess {{ id }} ... on MutationError {{ message }} }} }}", false, ct);

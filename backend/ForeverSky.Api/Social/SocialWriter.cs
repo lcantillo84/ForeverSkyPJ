@@ -45,7 +45,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public const string About = "Forever Sky is a permanent jewelry studio serving Delray Beach and Boca Raton, Florida: custom-fit chains welded closed as bracelets, anklets, necklaces, rings and hand chains, at the studio, at events and at private parties. The owner is a mom and a software developer who is just starting out and shares her journey.";
+    public const string About = "Forever Sky is a permanent jewelry business serving Delray Beach and Boca Raton, Florida: custom-fit chains welded closed as bracelets, anklets, necklaces, rings and hand chains, at events and at private parties. Forever Sky has no physical studio or shop: never mention a studio, shop, storefront or address, and never invite people to stop by or visit one. The owner is a mom and a software developer who is just starting out and shares her journey.";
 
     public const string JewelryRules = """
         - Never name, describe or quote a client unless the owner's idea gives that exact detail. "A client" is the most you say.

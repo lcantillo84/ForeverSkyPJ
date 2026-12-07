@@ -84,6 +84,17 @@ public class SocialWriterTests
         Assert.Equal("CoolCrete ran cooler than the existing coating on every pilot day.\n\n#Contractors", SocialWriter.PostText(reply));
 
     [Fact]
+    public void Sky_never_calls_forever_sky_a_studio_because_there_is_none()
+    {
+        Assert.DoesNotContain("jewelry studio", SocialWriter.About);
+        Assert.DoesNotContain("at the studio", SocialWriter.About);
+        Assert.Contains("no physical studio", SocialWriter.About);
+        Assert.Contains("Boca Raton", SocialWriter.About);
+        Assert.DoesNotContain("jewelry studio", AssistantService.Prompt);
+        Assert.Contains("Boca Raton", AssistantService.Prompt);
+    }
+
+    [Fact]
     public void Five_a_week_slots_are_tuesday_to_saturday_in_florida_time_with_tiktok_on_its_own()
     {
         var slots = SocialWriter.Slots(new DateOnly(2026, 12, 2), 5);
