@@ -132,6 +132,15 @@ public class SocialPostsController(SocialWriter writer, SocialPublisher publishe
         return Ok(result);
     }, ct);
 
+    [HttpPost("posts/pictures")]
+    [Authorize(Policy = Permissions.AiUse)]
+    public async Task<IReadOnlyList<SocialPostResponse>> FillPictures(SocialWeekRequest request, CancellationToken ct)
+    {
+        var filled = await writer.FillPicturesAsync(request.Week, ct);
+        if (filled > 0) await audit.RecordAsync("Added word pictures to posts", $"{SocialWriter.Monday(request.Week):yyyy-MM-dd} {filled}");
+        return await writer.WeekAsync(request.Week, ct);
+    }
+
     [HttpGet("posts/{id:guid}")]
     [Authorize(Policy = Permissions.AiUse)]
     public async Task<IActionResult> Post(Guid id, CancellationToken ct) => await writer.DetailAsync(id, ct) is { } detail ? Ok(detail) : NotFound();

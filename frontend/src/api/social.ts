@@ -46,6 +46,7 @@ export interface SocialPicture {
   title: string
   accent: string
   body: string
+  colour?: string | null
 }
 
 export interface SocialStats {
@@ -122,6 +123,7 @@ export const fetchIdeas = () => http<SocialIdea[]>('/api/social/ideas')
 export const fetchDrafts = () => http<SocialPost[]>('/api/social/posts/drafts')
 export const fetchPosted = () => http<SocialPosted>('/api/social/posted')
 export const planWeek = ({ week, count, story }: { week: string; count: number; story?: boolean }) => post<SocialPost[]>('posts/plan', story ? { week, count, story } : { week, count })
+export const fillPictures = (week: string) => post<SocialPost[]>('posts/pictures', { week })
 export const approveWeek = (week: string) => post<ApproveWeekResult>('posts/approve-week', { week })
 export const createOwnPost = (input: OwnPostInput) => post<SocialPost>('posts', input)
 export const addIdea = (text: string) => post<SocialIdea>('ideas', { text })

@@ -712,6 +712,71 @@ public class SocialWriterTests
         Assert.Equal("None.", Block(Assert.IsType<UserTurn>(request.Turns.Single()).Text, "your_photos"));
     }
 
+    private async Task<SocialPost> AddDraftAt(DateTimeOffset dueAt, string text, Guid? photoId = null, SocialPicture? picture = null, SocialPostStatus status = SocialPostStatus.Draft)
+    {
+        var post = await AddPost(text, false, status);
+        (post.DueAt, post.Channels, post.PhotoId, post.Picture) = (dueAt, "instagram,facebook", photoId, picture?.ToJson());
+        await _db.SaveChangesAsync();
+        return post;
+    }
+
+    [Fact]
+    public async Task Every_draft_without_a_picture_gets_a_word_card_from_its_own_words()
+    {
+        var monday = SocialWriter.Local(Week, 12);
+        var thu = await AddDraftAt(monday.AddDays(3), "Thursday is a good day to treat yourself to something that stays. Permanent jewelry is a chain cut to fit your wrist, ankle or neck, then welded closed with no clasp. #permanentjewelry");
+        var sat = await AddDraftAt(monday.AddDays(5), "Saturday, and a fresh week of learning ahead. I'm still new to permanent jewelry, so every chain I weld teaches me something.");
+        var withPhoto = await AddDraftAt(monday.AddDays(1), "Meet my welder! I'm nervous and excited.", Guid.NewGuid());
+        var rejected = await AddDraftAt(monday.AddDays(2), "Wrists, ankles, necklaces and rings. Pick the spot you love.", status: SocialPostStatus.Rejected);
+        var past = await AddDraftAt(Now.AddHours(-2), "Sunday is a good day to slow down. Pick a chain you love.");
+        var (writer, model) = Writer();
+
+        Assert.Equal(2, await writer.FillPicturesAsync(Week, default));
+
+        var thuCard = SocialPicture.FromJson(thu.Picture)!;
+        var satCard = SocialPicture.FromJson(sat.Picture)!;
+        Assert.Equal(new SocialPicture("quote", "", SocialCards.Foot, "", "", "Thursday is a good day to treat yourself to something that stays.", "cream"), thuCard);
+        Assert.Equal("Saturday, and a fresh week of learning ahead.", satCard.Body);
+        Assert.NotEqual(thuCard.Colour, satCard.Colour);
+        Assert.True(withPhoto.Picture is null && rejected.Picture is null && past.Picture is null);
+        Assert.Empty(model.Requests);
+        Assert.Equal(0, await writer.FillPicturesAsync(Week, default));
+    }
+
+    [Fact]
+    public async Task A_word_card_never_repeats_words_used_on_a_picture_in_the_last_14_days()
+    {
+        var monday = SocialWriter.Local(Week, 12);
+        await AddDraftAt(monday.AddDays(-7), "Sunday is a good day to slow down.", Guid.NewGuid(), new SocialPicture("quote", "", SocialCards.Foot, "", "", "Sunday is a good day to slow down.", "cream"));
+        await AddDraftAt(monday.AddDays(-20), "Old post.", Guid.NewGuid(), new SocialPicture("quote", "", SocialCards.Foot, "", "", "Silver bracelets start at $75 and gold-filled at $85.", "sage"));
+        var sunday = await AddDraftAt(monday.AddDays(6), "Sunday is a good day to slow down. Pick a chain you love, and we'll cut it to fit your wrist, ankle or neck, then weld it closed right in front of you. Silver bracelets start at $75 and gold-filled at $85. Book your spot by sending us a message.");
+        var (writer, _) = Writer();
+
+        await writer.FillPicturesAsync(Week, default);
+
+        var card = SocialPicture.FromJson(sunday.Picture)!;
+        Assert.Equal("Silver bracelets start at $75 and gold-filled at $85.", card.Body);
+        Assert.Equal("sage", card.Colour);
+    }
+
+    [Fact]
+    public async Task Story_week_never_reuses_a_photo_from_the_last_14_days_or_the_same_week_it_gets_a_word_card()
+    {
+        await AddPicturePost(10, "my-welder");
+        var (writer, _) = Writer(StoryPlan(Picture("pov", "my-welder"), Picture("photoTitle", "wrist-bowl"), Picture("photoCard", "wrist-bowl")));
+
+        var posts = await writer.PlanWeekAsync(Week, "u1", default, story: true);
+
+        Assert.Equal(new SocialPicture("quote", "", SocialCards.Foot, "", "", "Day 1: silver chains in Delray Beach and Boca Raton.", "cream"), posts[0].Picture);
+        Assert.Equal("wrist-bowl", posts[1].Picture!.Photo);
+        Assert.Equal("quote", posts[2].Picture!.Design);
+        Assert.Equal("Day 3: silver chains in Delray Beach and Boca Raton.", posts[2].Picture!.Body);
+        Assert.NotEqual(posts[0].Picture!.Colour, posts[2].Picture!.Colour);
+        var photos = posts.Select(p => p.Picture!.Photo).Where(p => p.Length > 0).ToList();
+        Assert.Equal(photos.Distinct(), photos);
+        Assert.DoesNotContain("my-welder", photos);
+    }
+
     [Fact]
     public void Server_picture_names_match_the_designs_and_sunstone_photos_in_the_picture_maker()
     {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addIdea, addLibraryPhoto, fetchLibrary, approvePost, approveWeek, createOwnPost, cancelPost, deleteIdea, fetchChannels, fetchDrafts, fetchIdeas, fetchPost, fetchPosted, fetchWeek, ideaToPost, movePost, planWeek, rejectPost, revisePost, saveVersion, schedulePost, socialKeys, suggestIdeas, undoVersion, uploadPhoto } from '../api/social'
+import { addIdea, addLibraryPhoto, fetchLibrary, approvePost, approveWeek, createOwnPost, cancelPost, deleteIdea, fetchChannels, fetchDrafts, fetchIdeas, fetchPost, fetchPosted, fetchWeek, fillPictures, ideaToPost, movePost, planWeek, rejectPost, revisePost, saveVersion, schedulePost, socialKeys, suggestIdeas, undoVersion, uploadPhoto } from '../api/social'
 
 export const useSocialChannels = () => useQuery({ queryKey: socialKeys.channels(), queryFn: fetchChannels, staleTime: 5 * 60_000 })
 export const useSocialWeek = (week: string) => useQuery({ queryKey: socialKeys.week(week), queryFn: () => fetchWeek(week), staleTime: 30_000 })
@@ -15,6 +15,7 @@ function useSocialMutation<T, V = void>(fn: (variables: V) => Promise<T>) {
 }
 
 export const usePlanWeek = () => useSocialMutation(planWeek)
+export const useFillPictures = () => useSocialMutation(fillPictures)
 export const useAddIdea = () => useSocialMutation(addIdea)
 export const useDeleteIdea = () => useSocialMutation(deleteIdea)
 export const useSuggestIdeas = () => useSocialMutation(suggestIdeas)

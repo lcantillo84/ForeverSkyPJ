@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPicture, SocialPost } from '../api/social'
-import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
+import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsCard, needsPicture, ownPhotoState, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
 import { designById } from './postDesigns'
 
 const pic = (design: string, more: Partial<SocialPicture> = {}): SocialPicture => ({ design, photo: 'snip', kicker: 'Week two', title: 'Back at it', accent: 'practice makes forever', body: 'A tiny weld', ...more })
@@ -33,6 +33,22 @@ describe('pictureState', () => {
   it('uses the title when Sky left the main words empty', () => {
     expect(pictureState(pic('pov', { body: '' })).text).toEqual({ text: 'Back at it' })
     expect(pictureState(pic('quote', { body: '', kicker: '' })).text).toEqual({ quote: 'Back at it', sub: designById('quote').start.sub })
+  })
+})
+
+describe('word cards', () => {
+  it('draws a word card in the colour the server picked, and cream when it is unknown', () => {
+    const card = { design: 'quote', photo: '', kicker: 'DELRAY BEACH ✦ BOCA RATON', title: '', accent: '', body: 'Saturday, and a fresh week of learning ahead.' }
+    expect(pictureState({ ...card, colour: 'sage' })).toMatchObject({ design: 'quote', colour: 'sage', text: { quote: card.body, sub: card.kicker } })
+    expect(pictureState({ ...card, colour: 'toString' }).colour).toBe('cream')
+    expect(pictureState(card).colour).toBe('cream')
+  })
+
+  it('asks the server for word cards only when a future draft has no picture and no photo', () => {
+    const now = '2026-12-07T16:00:00Z'
+    expect(needsCard([post({ dueAt: '2026-12-10T17:00:00Z' })], now)).toBe(true)
+    expect(needsCard([post({ dueAt: '2026-12-06T15:00:00Z' })], now)).toBe(false)
+    expect(needsCard([post({ photoId: 'x' }), post({ picture: pic('quote') }), post({ status: 'Scheduled' })], now)).toBe(false)
   })
 })
 

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForeverSky.Api.Social;
 
-public record SocialPicture(string Design, string Photo, string Kicker, string Title, string Accent, string Body)
+public record SocialPicture(string Design, string Photo, string Kicker, string Title, string Accent, string Body, string? Colour = null)
 {
     public const int FieldChars = 120;
     public const int StoryChars = 120;
@@ -24,7 +24,8 @@ public record SocialPicture(string Design, string Photo, string Kicker, string T
         string Field(string? s) => SocialWriter.Cut((s ?? "").Trim(), FieldChars);
         var design = picture?.Design is { } d && Designs.Contains(d) ? d : FallbackDesign;
         var photo = picture?.Photo is { } f && (Photos.Contains(f) || library.Contains(f)) ? f : library.Concat(Photos).FirstOrDefault(p => !used.Contains(p)) ?? Photos[0];
-        return new SocialPicture(design, photo, Field(picture?.Kicker), Field(picture?.Title), Field(picture?.Accent), Field(picture?.Body));
+        var colour = picture?.Colour is { } c && SocialCards.Colours.Contains(c) ? c : null;
+        return new SocialPicture(design, photo, Field(picture?.Kicker), Field(picture?.Title), Field(picture?.Accent), Field(picture?.Body), colour);
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);

@@ -41,6 +41,7 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
     public const int StoryHour = 12;
     public const string StoryChannels = "instagram,facebook";
     public const int RecentPhotoDays = 7;
+    public const int RepeatDays = 14;
     public const int LibraryForSky = 20;
     private static readonly (int Day, int Hour, string Channels)[] Week = [(0, 19, "tiktok"), (1, 12, "instagram,facebook"), (2, 19, "tiktok"), (3, 12, "instagram,facebook"), (4, 19, "tiktok"), (5, 10, "instagram,facebook"), (6, 10, "instagram,facebook")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -275,6 +276,33 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         return [.. pictures.Select(SocialPicture.FromJson).Select(p => p?.Photo).OfType<string>().Where(p => SocialPicture.Photos.Contains(p) || SocialPicture.IsLibrary(p)).Distinct()];
     }
 
+    public async Task<List<SocialPost>> NearAsync(DateOnly week, CancellationToken ct)
+    {
+        var monday = Monday(week);
+        var (from, to) = (Local(monday.AddDays(-RepeatDays), 0), Local(monday.AddDays(7 + RepeatDays), 0));
+        return await db.SocialPosts.Include(p => p.Versions).Where(p => p.Status != SocialPostStatus.Rejected && p.DueAt >= from && p.DueAt < to).ToListAsync(ct);
+    }
+
+    public async Task<int> FillPicturesAsync(DateOnly week, CancellationToken ct)
+    {
+        var (start, end) = (Local(Monday(week), 0), Local(Monday(week).AddDays(7), 0));
+        var near = await NearAsync(week, ct);
+        var now = clock.GetUtcNow();
+        bool InWeek(SocialPost p) => p.DueAt >= start && p.DueAt < end;
+        var filled = 0;
+        foreach (var post in near.Where(p => InWeek(p) && p.Status == SocialPostStatus.Draft && p.DueAt > now && p.PhotoId is null && p.Picture is null).OrderBy(p => p.DueAt).ToList())
+        {
+            var others = near.Where(p => p != post).Select(p => (Post: p, Picture: SocialPicture.FromJson(p.Picture))).Where(x => x.Picture is not null).ToList();
+            var card = SocialCards.Card(Current(post).Text, [.. others.Select(x => x.Picture!)], [.. others.Where(x => InWeek(x.Post)).Select(x => x.Picture!)]);
+            if (card is null) continue;
+            post.Picture = card.ToJson();
+            post.UpdatedAt = now;
+            filled++;
+        }
+        if (filled > 0) await db.SaveChangesAsync(ct);
+        return filled;
+    }
+
     public async Task<IReadOnlyList<(string Name, string Note)>> SkyPhotosAsync(CancellationToken ct)
     {
         var photos = await db.SocialLibraryPhotos.AsNoTracking().Where(p => p.Consent == PhotoConsent.Product)
@@ -371,6 +399,9 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
         timeout.CancelAfter(TimeSpan.FromSeconds(o.TimeoutSeconds));
         var input = await PlanInputAsync(slots, ideas, hits, timeout.Token, story);
         var used = story ? (await RecentPhotosAsync(timeout.Token)).ToHashSet() : [];
+        var near = story ? [.. (await NearAsync(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(slots[0].DueAt, StudioClock.Zone).DateTime), timeout.Token)).Select(p => SocialPicture.FromJson(p.Picture)).OfType<SocialPicture>()] : new List<SocialPicture>();
+        used.UnionWith(near.Select(p => p.Photo).Where(p => p.Length > 0));
+        var chosen = new List<SocialPicture>();
         var library = story ? (await SkyPhotosAsync(timeout.Token)).Select(p => p.Name).ToList() : [];
         var modelId = o.Model(ModelTier.Light);
         var request = story
@@ -395,7 +426,12 @@ public class SocialWriter(AppDbContext db, IChatModel model, AssistantService ai
             var idea = p.Idea >= 1 && p.Idea <= ideas.Count ? ideas[p.Idea - 1] : null;
             if (idea is not null) idea.UsedAt = now;
             var picture = story ? SocialPicture.Safe(p.Picture, used, library) : null;
-            if (picture is not null) used.Add(picture.Photo);
+            if (picture is not null && used.Contains(picture.Photo)) picture = SocialCards.Card(p.Text!, [.. near, .. chosen], chosen);
+            if (picture is not null)
+            {
+                used.Add(picture.Photo);
+                chosen.Add(picture);
+            }
             return new SocialPost
             {
                 Id = Guid.NewGuid(), IdeaId = idea?.Id, DueAt = s.DueAt, Channels = s.Channels, Status = SocialPostStatus.Draft,

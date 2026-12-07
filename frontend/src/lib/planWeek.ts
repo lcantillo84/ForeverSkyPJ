@@ -1,6 +1,6 @@
 import type { LibraryPhoto, PhotoConsent, SocialPicture, SocialPost } from '../api/social'
 import { canvasPhoto } from './pictures'
-import { designs, designSize, drawDesign, startState, type DesignId, type DesignState } from './postDesigns'
+import { colours, designs, designSize, drawDesign, startState, type Colour, type DesignId, type DesignState } from './postDesigns'
 import { aims, channelLabel, etParts, weekStart } from './social'
 
 const zone = 'America/New_York'
@@ -21,7 +21,8 @@ export function pictureState(picture: SocialPicture): DesignState {
     quote: { quote: p.body || p.title, sub: p.kicker || base.text.sub },
     follow: { title: p.title, accent: p.accent, body: p.body, foot: base.text.foot },
   }
-  return { ...base, text: text[id] }
+  const colour = picture.colour && Object.hasOwn(colours, picture.colour) ? picture.colour as Colour : base.colour
+  return { ...base, text: text[id], colour }
 }
 
 export function swapPhoto(picture: SocialPicture | null | undefined, photo: string): SocialPicture {
@@ -70,6 +71,9 @@ export function weekReady(posts: SocialPost[]) {
   const drafts = posts.filter((p) => p.status === 'Draft')
   return { waiting: drafts.length, missing: drafts.filter((p) => !p.photoId).length, ready: drafts.length > 0 && drafts.every((p) => Boolean(p.photoId)) }
 }
+
+export const needsCard = (posts: SocialPost[], nowIso: string) =>
+  posts.some((p) => p.status === 'Draft' && !p.picture && !p.photoId && Date.parse(p.dueAt) > Date.parse(nowIso))
 
 export const needsPicture = (post: SocialPost) => post.status === 'Draft' && Boolean(post.picture) && !post.photoId
 

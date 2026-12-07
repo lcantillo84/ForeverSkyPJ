@@ -3,10 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { libraryImageUrl, photoUrl, type LibraryPhoto, type PhotoConsent, type SocialPicture, type SocialPost } from '../../api/social'
 import { ReadyPostGrid } from '../../components/ReadyPosts'
 import { imagesFor, useLibraryImages, useLoaded, type Loaded } from '../../hooks/useDesignImages'
-import { useAddLibraryPhoto, useApprovePost, useApproveWeek, useLibrary, usePlanWeek, useSaveVersion, useSchedulePost, useSocialWeek, useUploadPhoto } from '../../hooks/useSocial'
+import { useAddLibraryPhoto, useApprovePost, useApproveWeek, useFillPictures, useLibrary, usePlanWeek, useSaveVersion, useSchedulePost, useSocialWeek, useUploadPhoto } from '../../hooks/useSocial'
 import { errorMessage } from '../../lib/http'
 import { shrinkPhoto } from '../../lib/pictures'
-import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, renderPicture, storyCount, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from '../../lib/planWeek'
+import { consentFor, dayLabel, dayShort, defaultWeek, livePosts, needsCard, needsPicture, ownPhotoState, pictureState, renderPicture, storyCount, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from '../../lib/planWeek'
 import { designSize, drawDesign, photoPath, sunstonePhotos, type DesignState, type ReadyPost } from '../../lib/postDesigns'
 import { channelColour, channelNames, consentLabels, etParts, etToIso, shiftWeek, statusLabel, textLimits, todayIso, weekResult } from '../../lib/social'
 
@@ -238,6 +238,9 @@ export function PlanWeekPage() {
   const { data, isPending, isError } = useSocialWeek(week)
   const plan = usePlanWeek()
   const approveWeek = useApproveWeek()
+  const fill = useFillPictures()
+  const { mutate: fillWeek } = fill
+  const asked = useRef('')
   const starters = useLoaded()
   const library = useLibrary()
   const mine = library.data ?? (library.isError ? [] : undefined)
@@ -246,6 +249,11 @@ export function PlanWeekPage() {
   const posts = livePosts(data ?? [])
   const story = storyLine(posts)
   const ready = weekReady(posts)
+  useEffect(() => {
+    if (!data || asked.current === week || !needsCard(data, new Date().toISOString())) return
+    asked.current = week
+    fillWeek(week)
+  }, [data, week, fillWeek])
   const go = (n: number) => { plan.reset(); approveWeek.reset(); setParams({ week: shiftWeek(week, n) }) }
 
   return (
@@ -270,6 +278,8 @@ export function PlanWeekPage() {
       {ready.waiting > 0 && !ready.ready && <p className="m-0 text-sm text-stone-600">Approve week opens when every post has its picture ({ready.missing} still need{ready.missing === 1 ? 's' : ''} one: use Swap picture).</p>}
       {approveWeek.isSuccess && <p role="status" className="m-0 rounded-xl bg-[#e1f3e8] p-3.5 text-[15px] text-[#14532d]">{weekResult(approveWeek.data)}</p>}
       {approveWeek.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(approveWeek.error)}</p>}
+      {fill.isPending && <p role="status" className="m-0 text-sm text-stone-600">Making word pictures from each post's own words…</p>}
+      {fill.isError && <p role="alert" className="m-0 text-sm text-red-700">{errorMessage(fill.error)}</p>}
       {isPending && <p className="text-stone-500">Loading…</p>}
       {isError && <p className="text-red-600">Could not load this week.</p>}
 
