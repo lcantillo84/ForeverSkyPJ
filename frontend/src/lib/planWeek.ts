@@ -30,6 +30,8 @@ export function swapPhoto(picture: SocialPicture | null | undefined, photo: stri
   return { ...base, design, photo }
 }
 
+export const ownPhotoState = (picture: SocialPicture | null | undefined): DesignState => pictureState(swapPhoto(picture, ''))
+
 export function defaultWeek(todayIso: string) {
   const weekday = new Date(`${todayIso}T00:00:00Z`).getUTCDay()
   const monday = weekStart(todayIso)

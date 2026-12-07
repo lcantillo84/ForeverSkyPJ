@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SocialPicture, SocialPost } from '../api/social'
-import { dayLabel, dayShort, defaultWeek, livePosts, needsPicture, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
+import { dayLabel, dayShort, defaultWeek, livePosts, needsPicture, ownPhotoState, pictureState, storyLine, swapPhoto, timeLabel, timeReason, weekReady, workWeekLabel } from './planWeek'
 import { designById } from './postDesigns'
 
 const pic = (design: string, more: Partial<SocialPicture> = {}): SocialPicture => ({ design, photo: 'snip', kicker: 'Week two', title: 'Back at it', accent: 'practice makes forever', body: 'A tiny weld', ...more })
@@ -47,6 +47,20 @@ describe('swapPhoto', () => {
 
   it('makes a photo-only picture for a post that had none', () => {
     expect(swapPhoto(null, 'snip')).toEqual({ design: 'photoTitle', photo: 'snip', kicker: '', title: '', accent: '', body: '' })
+  })
+})
+
+describe('ownPhotoState', () => {
+  it('keeps the words and design for the owner’s own photo', () => {
+    expect(ownPhotoState(pic('photoTitle'))).toEqual(pictureState(pic('photoTitle')))
+  })
+
+  it('moves a design without a photo to a photo card so her photo shows', () => {
+    expect(ownPhotoState(pic('follow'))).toMatchObject({ design: 'photoCard', text: { title: 'Back at it', accent: 'practice makes forever', body: 'A tiny weld' } })
+  })
+
+  it('shows only her photo on a post Sky planned without a picture', () => {
+    expect(ownPhotoState(null)).toMatchObject({ design: 'photoTitle', text: { kicker: '', title: '', accent: '' }, zoom: 1, x: 50, y: 50 })
   })
 })
 
